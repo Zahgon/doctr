@@ -78,18 +78,7 @@ class FeaturePyramidNetwork(nn.Module):
         ])
 
     def forward(self, x: list[torch.Tensor]) -> torch.Tensor:
-        if len(x) != len(self.out_branches):
-            raise AssertionError
-        # Conv1x1 to get the same number of channels
-        _x: list[torch.Tensor] = [branch(t) for branch, t in zip(self.in_branches, x)]
-        out: list[torch.Tensor] = [_x[-1]]
-        for t in _x[:-1][::-1]:
-            out.append(self.upsample(out[-1]) + t)
-
-        # Conv and final upsampling
-        out = [branch(t) for branch, t in zip(self.out_branches, out[::-1])]
-
-        return torch.cat(out, dim=1)
+        pass
 
 
 class DBNet(_DBNet, nn.Module):
@@ -196,41 +185,7 @@ class DBNet(_DBNet, nn.Module):
         return_preds: bool = False,
     ) -> dict[str, torch.Tensor]:
         # Extract feature maps at different stages
-        feats = self.feat_extractor(x)
-        feats = [feats[str(idx)] for idx in range(len(feats))]
-        # Pass through the FPN
-        feat_concat = self.fpn(feats)
-        logits = self.prob_head(feat_concat)
-
-        out: dict[str, Any] = {}
-        if self.exportable:
-            out["logits"] = logits
-            return out
-
-        if return_model_output or target is None or return_preds:
-            prob_map = _bf16_to_float32(torch.sigmoid(logits))
-
-        if return_model_output:
-            out["out_map"] = prob_map
-
-        if target is None or return_preds:
-            # Disable for torch.compile compatibility
-            @torch.compiler.disable
-            def _postprocess(prob_map: torch.Tensor) -> list[dict[str, Any]]:
-                return [
-                    dict(zip(self.class_names, preds))
-                    for preds in self.postprocessor(prob_map.detach().cpu().permute((0, 2, 3, 1)).numpy())
-                ]
-
-            # Post-process boxes (keep only text predictions)
-            out["preds"] = _postprocess(prob_map)
-
-        if target is not None:
-            thresh_map = self.thresh_head(feat_concat)
-            loss = self.compute_loss(logits, thresh_map, target)
-            out["loss"] = loss
-
-        return out
+        pass
 
     def compute_loss(
         self,
@@ -255,47 +210,7 @@ class DBNet(_DBNet, nn.Module):
         Returns:
             A loss tensor
         """
-        if gamma < 0:
-            raise ValueError("Value of gamma should be greater than or equal to zero.")
-
-        prob_map = torch.sigmoid(out_map)
-        thresh_map = torch.sigmoid(thresh_map)
-
-        targets = self.build_target(target, out_map.shape[1:])  # type: ignore[arg-type]
-
-        seg_target, seg_mask = torch.from_numpy(targets[0]), torch.from_numpy(targets[1])
-        seg_target, seg_mask = seg_target.to(out_map.device), seg_mask.to(out_map.device)
-        thresh_target, thresh_mask = torch.from_numpy(targets[2]), torch.from_numpy(targets[3])
-        thresh_target, thresh_mask = thresh_target.to(out_map.device), thresh_mask.to(out_map.device)
-
-        if torch.any(seg_mask):
-            # Focal loss
-            focal_scale = 10.0
-            bce_loss = F.binary_cross_entropy_with_logits(out_map, seg_target, reduction="none")
-
-            p_t = prob_map * seg_target + (1 - prob_map) * (1 - seg_target)
-            alpha_t = alpha * seg_target + (1 - alpha) * (1 - seg_target)
-            # Unreduced version
-            focal_loss = alpha_t * (1 - p_t) ** gamma * bce_loss
-            # Class reduced
-            focal_loss = (seg_mask * focal_loss).sum((0, 1, 2, 3)) / seg_mask.sum((0, 1, 2, 3))
-
-            # Compute dice loss for each class or for approx binary_map
-            if len(self.class_names) > 1:
-                dice_map = torch.softmax(out_map, dim=1)
-            else:
-                # compute binary map instead
-                dice_map = 1 / (1 + torch.exp(-50.0 * (prob_map - thresh_map)))
-            # Class reduced
-            inter = (seg_mask * dice_map * seg_target).sum((0, 2, 3))
-            cardinality = (seg_mask * (dice_map + seg_target)).sum((0, 2, 3))
-            dice_loss = (1 - 2 * inter / (cardinality + eps)).mean()
-
-        # Compute l1 loss for thresh_map
-        if torch.any(thresh_mask):
-            l1_loss = (torch.abs(thresh_map - thresh_target) * thresh_mask).sum() / (thresh_mask.sum() + eps)
-
-        return l1_loss + focal_scale * focal_loss + dice_loss
+        pass
 
 
 def _dbnet(
@@ -308,38 +223,7 @@ def _dbnet(
     ignore_keys: list[str] | None = None,
     **kwargs: Any,
 ) -> DBNet:
-    pretrained_backbone = pretrained_backbone and not pretrained
-
-    # Feature extractor
-    backbone = (
-        backbone_fn(pretrained_backbone)
-        if not arch.split("_")[1].startswith("resnet")
-        # Starting with Imagenet pretrained params introduces some NaNs in layer3 & layer4 of resnet50
-        else backbone_fn(weights=None)  # type: ignore[call-arg]
-    )
-    if isinstance(backbone_submodule, str):
-        backbone = getattr(backbone, backbone_submodule)
-    feat_extractor = IntermediateLayerGetter(
-        backbone,
-        {layer_name: str(idx) for idx, layer_name in enumerate(fpn_layers)},
-    )
-
-    if not kwargs.get("class_names", None):
-        kwargs["class_names"] = default_cfgs[arch].get("class_names", [CLASS_NAME])
-    else:
-        kwargs["class_names"] = sorted(kwargs["class_names"])
-    # Build the model
-    model = DBNet(feat_extractor, cfg=default_cfgs[arch], **kwargs)
-    # Load pretrained parameters
-    if pretrained:
-        # The number of class_names is not the same as the number of classes in the pretrained model =>
-        # remove the layer weights
-        _ignore_keys = (
-            ignore_keys if kwargs["class_names"] != default_cfgs[arch].get("class_names", [CLASS_NAME]) else None
-        )
-        model.from_pretrained(default_cfgs[arch]["url"], ignore_keys=_ignore_keys)
-
-    return model
+    pass
 
 
 def db_resnet34(pretrained: bool = False, **kwargs: Any) -> DBNet:
@@ -359,20 +243,7 @@ def db_resnet34(pretrained: bool = False, **kwargs: Any) -> DBNet:
     Returns:
         text detection architecture
     """
-    return _dbnet(
-        "db_resnet34",
-        pretrained,
-        resnet34,
-        ["layer1", "layer2", "layer3", "layer4"],
-        None,
-        ignore_keys=[
-            "prob_head.6.weight",
-            "prob_head.6.bias",
-            "thresh_head.6.weight",
-            "thresh_head.6.bias",
-        ],
-        **kwargs,
-    )
+    pass
 
 
 def db_resnet50(pretrained: bool = False, **kwargs: Any) -> DBNet:
@@ -392,20 +263,7 @@ def db_resnet50(pretrained: bool = False, **kwargs: Any) -> DBNet:
     Returns:
         text detection architecture
     """
-    return _dbnet(
-        "db_resnet50",
-        pretrained,
-        resnet50,
-        ["layer1", "layer2", "layer3", "layer4"],
-        None,
-        ignore_keys=[
-            "prob_head.6.weight",
-            "prob_head.6.bias",
-            "thresh_head.6.weight",
-            "thresh_head.6.bias",
-        ],
-        **kwargs,
-    )
+    pass
 
 
 def db_mobilenet_v3_large(pretrained: bool = False, **kwargs: Any) -> DBNet:
@@ -425,17 +283,4 @@ def db_mobilenet_v3_large(pretrained: bool = False, **kwargs: Any) -> DBNet:
     Returns:
         text detection architecture
     """
-    return _dbnet(
-        "db_mobilenet_v3_large",
-        pretrained,
-        mobilenet_v3_large,
-        ["3", "6", "12", "16"],
-        "features",
-        ignore_keys=[
-            "prob_head.6.weight",
-            "prob_head.6.bias",
-            "thresh_head.6.weight",
-            "thresh_head.6.bias",
-        ],
-        **kwargs,
-    )
+    pass

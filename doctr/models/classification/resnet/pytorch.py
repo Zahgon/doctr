@@ -64,21 +64,7 @@ default_cfgs: dict[str, dict[str, Any]] = {
 
 def resnet_stage(in_channels: int, out_channels: int, num_blocks: int, stride: int) -> list[nn.Module]:
     """Build a ResNet stage"""
-    _layers: list[nn.Module] = []
-
-    in_chan = in_channels
-    s = stride
-    for _ in range(num_blocks):
-        downsample = None
-        if in_chan != out_channels:
-            downsample = nn.Sequential(*conv_sequence_pt(in_chan, out_channels, False, True, kernel_size=1, stride=s))
-
-        _layers.append(BasicBlock(in_chan, out_channels, stride=s, downsample=downsample))
-        in_chan = out_channels
-        # Only the first block can have stride != 1
-        s = 1
-
-    return _layers
+    pass
 
 
 class ResNet(nn.Sequential):
@@ -338,19 +324,7 @@ def resnet34_wide(pretrained: bool = False, **kwargs: Any) -> ResNet:
     Returns:
         A resnet34_wide model
     """
-    return _resnet(
-        "resnet34_wide",
-        pretrained,
-        [3, 4, 6, 3],
-        [128, 256, 512, 1024],
-        [1, 2, 2, 2],
-        [False] * 4,
-        [None] * 4,
-        origin_stem=True,
-        stem_channels=128,
-        ignore_keys=["10.weight", "10.bias"],
-        **kwargs,
-    )
+    pass
 
 
 def resnet50(pretrained: bool = False, **kwargs: Any) -> TVResNet:

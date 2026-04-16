@@ -69,16 +69,7 @@ class CTCPostProcessor(RecognitionPostProcessor):
         Returns:
             A list of tuples: (word, confidence)
         """
-        # Gather the most confident characters, and assign the smallest conf among those to the sequence prob
-        probs = F.softmax(logits, dim=-1).max(dim=-1).values.min(dim=1).values
-
-        # collapse best path (using itertools.groupby), map to chars, join char list to string
-        words = [
-            decode_sequence([k for k, _ in groupby(seq.tolist()) if k != blank], vocab)
-            for seq in torch.argmax(logits, dim=-1)
-        ]
-
-        return list(zip(words, probs.tolist()))
+        pass
 
     def __call__(self, logits: torch.Tensor) -> list[tuple[str, float]]:
         """Performs decoding of raw output with CTC and decoding of CTC predictions
@@ -178,22 +169,7 @@ class CRNN(RecognitionModel, nn.Module):
         Returns:
             The loss of the model on the batch
         """
-        gt, seq_len = self.build_target(target)
-        batch_len = model_output.shape[0]
-        input_length = model_output.shape[1] * torch.ones(size=(batch_len,), dtype=torch.int32)
-        # N x T x C -> T x N x C
-        logits = model_output.permute(1, 0, 2)
-        probs = F.log_softmax(logits, dim=-1)
-        ctc_loss = F.ctc_loss(
-            probs,
-            torch.from_numpy(gt),
-            input_length,
-            torch.tensor(seq_len, dtype=torch.int),
-            len(self.vocab),
-            zero_infinity=True,
-        )
-
-        return ctc_loss
+        pass
 
     def forward(
         self,
@@ -202,38 +178,7 @@ class CRNN(RecognitionModel, nn.Module):
         return_model_output: bool = False,
         return_preds: bool = False,
     ) -> dict[str, Any]:
-        if self.training and target is None:
-            raise ValueError("Need to provide labels during training")
-
-        features = self.feat_extractor(x)
-        # B x C x H x W --> B x C*H x W --> B x W x C*H
-        c, h, w = features.shape[1], features.shape[2], features.shape[3]
-        features_seq = torch.reshape(features, shape=(-1, h * c, w))
-        features_seq = torch.transpose(features_seq, 1, 2)
-        logits, _ = self.decoder(features_seq)
-        logits = self.linear(logits)
-
-        out: dict[str, Any] = {}
-        if self.exportable:
-            out["logits"] = logits
-            return out
-
-        if return_model_output:
-            out["out_map"] = logits
-
-        if target is None or return_preds:
-            # Disable for torch.compile compatibility
-            @torch.compiler.disable
-            def _postprocess(logits: torch.Tensor) -> list[tuple[str, float]]:
-                return self.postprocessor(logits)
-
-            # Post-process boxes
-            out["preds"] = _postprocess(logits)
-
-        if target is not None:
-            out["loss"] = self.compute_loss(logits, target)
-
-        return out
+        pass
 
 
 def _crnn(
@@ -244,28 +189,7 @@ def _crnn(
     ignore_keys: list[str] | None = None,
     **kwargs: Any,
 ) -> CRNN:
-    pretrained_backbone = pretrained_backbone and not pretrained
-
-    # Feature extractor
-    feat_extractor = backbone_fn(pretrained=pretrained_backbone).features  # type: ignore[call-arg]
-
-    kwargs["vocab"] = kwargs.get("vocab", default_cfgs[arch]["vocab"])
-    kwargs["input_shape"] = kwargs.get("input_shape", default_cfgs[arch]["input_shape"])
-
-    _cfg = deepcopy(default_cfgs[arch])
-    _cfg["vocab"] = kwargs["vocab"]
-    _cfg["input_shape"] = kwargs["input_shape"]
-
-    # Build the model
-    model = CRNN(feat_extractor, cfg=_cfg, **kwargs)  # type: ignore[arg-type]
-    # Load pretrained parameters
-    if pretrained:
-        # The number of classes is not the same as the number of classes in the pretrained model =>
-        # remove the last layer weights
-        _ignore_keys = ignore_keys if _cfg["vocab"] != default_cfgs[arch]["vocab"] else None
-        model.from_pretrained(_cfg["url"], ignore_keys=_ignore_keys)
-
-    return model
+    pass
 
 
 def crnn_vgg16_bn(pretrained: bool = False, **kwargs: Any) -> CRNN:
@@ -285,7 +209,7 @@ def crnn_vgg16_bn(pretrained: bool = False, **kwargs: Any) -> CRNN:
     Returns:
         text recognition architecture
     """
-    return _crnn("crnn_vgg16_bn", pretrained, vgg16_bn_r, ignore_keys=["linear.weight", "linear.bias"], **kwargs)
+    pass
 
 
 def crnn_mobilenet_v3_small(pretrained: bool = False, **kwargs: Any) -> CRNN:
@@ -305,13 +229,7 @@ def crnn_mobilenet_v3_small(pretrained: bool = False, **kwargs: Any) -> CRNN:
     Returns:
         text recognition architecture
     """
-    return _crnn(
-        "crnn_mobilenet_v3_small",
-        pretrained,
-        mobilenet_v3_small_r,
-        ignore_keys=["linear.weight", "linear.bias"],
-        **kwargs,
-    )
+    pass
 
 
 def crnn_mobilenet_v3_large(pretrained: bool = False, **kwargs: Any) -> CRNN:
@@ -331,10 +249,4 @@ def crnn_mobilenet_v3_large(pretrained: bool = False, **kwargs: Any) -> CRNN:
     Returns:
         text recognition architecture
     """
-    return _crnn(
-        "crnn_mobilenet_v3_large",
-        pretrained,
-        mobilenet_v3_large_r,
-        ignore_keys=["linear.weight", "linear.bias"],
-        **kwargs,
-    )
+    pass

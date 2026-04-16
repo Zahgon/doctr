@@ -62,27 +62,10 @@ class LinkNetFPN(nn.Module):
     @staticmethod
     def decoder_block(in_chan: int, out_chan: int, stride: int) -> nn.Sequential:
         """Creates a LinkNet decoder block"""
-        mid_chan = in_chan // 4
-        return nn.Sequential(
-            nn.Conv2d(in_chan, mid_chan, kernel_size=1, bias=False),
-            nn.BatchNorm2d(mid_chan),
-            nn.ReLU(inplace=True),
-            nn.ConvTranspose2d(mid_chan, mid_chan, 3, padding=1, output_padding=stride - 1, stride=stride, bias=False),
-            nn.BatchNorm2d(mid_chan),
-            nn.ReLU(inplace=True),
-            nn.Conv2d(mid_chan, out_chan, kernel_size=1, bias=False),
-            nn.BatchNorm2d(out_chan),
-            nn.ReLU(inplace=True),
-        )
+        pass
 
     def forward(self, feats: list[torch.Tensor]) -> torch.Tensor:
-        out = feats[-1]
-        for decoder, fmap in zip(self.decoders[::-1], feats[:-1][::-1]):
-            out = decoder(out) + fmap
-
-        out = self.decoders[0](out)
-
-        return out
+        pass
 
 
 class LinkNet(nn.Module, _LinkNet):
@@ -177,37 +160,7 @@ class LinkNet(nn.Module, _LinkNet):
         return_preds: bool = False,
         **kwargs: Any,
     ) -> dict[str, Any]:
-        feats = self.feat_extractor(x)
-        logits = self.fpn([feats[str(idx)] for idx in range(len(feats))])
-        logits = self.classifier(logits)
-
-        out: dict[str, Any] = {}
-        if self.exportable:
-            out["logits"] = logits
-            return out
-
-        if return_model_output or target is None or return_preds:
-            prob_map = _bf16_to_float32(torch.sigmoid(logits))
-        if return_model_output:
-            out["out_map"] = prob_map
-
-        if target is None or return_preds:
-            # Disable for torch.compile compatibility
-            @torch.compiler.disable
-            def _postprocess(prob_map: torch.Tensor) -> list[dict[str, Any]]:
-                return [
-                    dict(zip(self.class_names, preds))
-                    for preds in self.postprocessor(prob_map.detach().cpu().permute((0, 2, 3, 1)).numpy())
-                ]
-
-            # Post-process boxes (keep only text predictions)
-            out["preds"] = _postprocess(prob_map)
-
-        if target is not None:
-            loss = self.compute_loss(logits, target)
-            out["loss"] = loss
-
-        return out
+        pass
 
     def compute_loss(
         self,
@@ -230,34 +183,7 @@ class LinkNet(nn.Module, _LinkNet):
         Returns:
             A loss tensor
         """
-        _target, _mask = self.build_target(target, out_map.shape[1:])  # type: ignore[arg-type]
-
-        seg_target, seg_mask = torch.from_numpy(_target).to(dtype=out_map.dtype), torch.from_numpy(_mask)
-        seg_target, seg_mask = seg_target.to(out_map.device), seg_mask.to(out_map.device)
-        seg_mask = seg_mask.to(dtype=torch.float32)
-
-        bce_loss = F.binary_cross_entropy_with_logits(out_map, seg_target, reduction="none")
-        proba_map = torch.sigmoid(out_map)
-
-        # Focal loss
-        if gamma < 0:
-            raise ValueError("Value of gamma should be greater than or equal to zero.")
-        p_t = proba_map * seg_target + (1 - proba_map) * (1 - seg_target)
-        alpha_t = alpha * seg_target + (1 - alpha) * (1 - seg_target)
-        # Unreduced version
-        focal_loss = alpha_t * (1 - p_t) ** gamma * bce_loss
-        # Class reduced
-        focal_loss = (seg_mask * focal_loss).sum((0, 1, 2, 3)) / seg_mask.sum((0, 1, 2, 3))
-
-        # Compute dice loss for each class
-        dice_map = torch.softmax(out_map, dim=1) if len(self.class_names) > 1 else proba_map
-        # Class reduced
-        inter = (seg_mask * dice_map * seg_target).sum((0, 2, 3))
-        cardinality = (seg_mask * (dice_map + seg_target)).sum((0, 2, 3))
-        dice_loss = (1 - 2 * inter / (cardinality + eps)).mean()
-
-        # Return the full loss (equal sum of focal loss and dice loss)
-        return focal_loss + dice_loss
+        pass
 
 
 def _linknet(
@@ -269,31 +195,7 @@ def _linknet(
     ignore_keys: list[str] | None = None,
     **kwargs: Any,
 ) -> LinkNet:
-    pretrained_backbone = pretrained_backbone and not pretrained
-
-    # Build the feature extractor
-    backbone = backbone_fn(pretrained_backbone)
-    feat_extractor = IntermediateLayerGetter(
-        backbone,
-        {layer_name: str(idx) for idx, layer_name in enumerate(fpn_layers)},
-    )
-    if not kwargs.get("class_names", None):
-        kwargs["class_names"] = default_cfgs[arch].get("class_names", [CLASS_NAME])
-    else:
-        kwargs["class_names"] = sorted(kwargs["class_names"])
-
-    # Build the model
-    model = LinkNet(feat_extractor, cfg=default_cfgs[arch], **kwargs)
-    # Load pretrained parameters
-    if pretrained:
-        # The number of class_names is not the same as the number of classes in the pretrained model =>
-        # remove the layer weights
-        _ignore_keys = (
-            ignore_keys if kwargs["class_names"] != default_cfgs[arch].get("class_names", [CLASS_NAME]) else None
-        )
-        model.from_pretrained(default_cfgs[arch]["url"], ignore_keys=_ignore_keys)
-
-    return model
+    pass
 
 
 def linknet_resnet18(pretrained: bool = False, **kwargs: Any) -> LinkNet:
@@ -313,17 +215,7 @@ def linknet_resnet18(pretrained: bool = False, **kwargs: Any) -> LinkNet:
     Returns:
         text detection architecture
     """
-    return _linknet(
-        "linknet_resnet18",
-        pretrained,
-        resnet18,
-        ["layer1", "layer2", "layer3", "layer4"],
-        ignore_keys=[
-            "classifier.6.weight",
-            "classifier.6.bias",
-        ],
-        **kwargs,
-    )
+    pass
 
 
 def linknet_resnet34(pretrained: bool = False, **kwargs: Any) -> LinkNet:
@@ -343,17 +235,7 @@ def linknet_resnet34(pretrained: bool = False, **kwargs: Any) -> LinkNet:
     Returns:
         text detection architecture
     """
-    return _linknet(
-        "linknet_resnet34",
-        pretrained,
-        resnet34,
-        ["layer1", "layer2", "layer3", "layer4"],
-        ignore_keys=[
-            "classifier.6.weight",
-            "classifier.6.bias",
-        ],
-        **kwargs,
-    )
+    pass
 
 
 def linknet_resnet50(pretrained: bool = False, **kwargs: Any) -> LinkNet:
@@ -373,14 +255,4 @@ def linknet_resnet50(pretrained: bool = False, **kwargs: Any) -> LinkNet:
     Returns:
         text detection architecture
     """
-    return _linknet(
-        "linknet_resnet50",
-        pretrained,
-        resnet50,
-        ["layer1", "layer2", "layer3", "layer4"],
-        ignore_keys=[
-            "classifier.6.weight",
-            "classifier.6.bias",
-        ],
-        **kwargs,
-    )
+    pass

@@ -114,4 +114,4 @@ class IIIT5K(VisionDataset):
         self.root = tmp_root
 
     def extra_repr(self) -> str:
-        return f"train={self.train}"
+        pass

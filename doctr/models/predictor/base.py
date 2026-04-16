@@ -69,24 +69,12 @@ class _OCRPredictor:
         self,
         pages: list[np.ndarray],
     ) -> list[tuple[int, float]]:
-        _, classes, probs = zip(self.page_orientation_predictor(pages))  # type: ignore[misc]
-        # Flatten to list of tuples with (value, confidence)
-        page_orientations = [
-            (orientation, prob)
-            for page_classes, page_probs in zip(classes, probs)
-            for orientation, prob in zip(page_classes, page_probs)
-        ]
-        return page_orientations
+        pass
 
     def _get_orientations(
         self, pages: list[np.ndarray], seg_maps: list[np.ndarray]
     ) -> tuple[list[tuple[int, float]], list[int]]:
-        general_pages_orientations = self._general_page_orientations(pages)
-        origin_page_orientations = [
-            estimate_orientation(seq_map, general_orientation)
-            for seq_map, general_orientation in zip(seg_maps, general_pages_orientations)
-        ]
-        return general_pages_orientations, origin_page_orientations
+        pass
 
     def _straighten_pages(
         self,
@@ -95,22 +83,7 @@ class _OCRPredictor:
         general_pages_orientations: list[tuple[int, float]] | None = None,
         origin_pages_orientations: list[int] | None = None,
     ) -> list[np.ndarray]:
-        general_pages_orientations = (
-            general_pages_orientations if general_pages_orientations else self._general_page_orientations(pages)
-        )
-        origin_pages_orientations = (
-            origin_pages_orientations
-            if origin_pages_orientations
-            else [
-                estimate_orientation(seq_map, general_orientation)
-                for seq_map, general_orientation in zip(seg_maps, general_pages_orientations)
-            ]
-        )
-        return [
-            # expand if height and width are not equal, then remove the padding
-            remove_image_padding(rotate_image(page, angle, expand=page.shape[0] != page.shape[1]))
-            for page, angle in zip(pages, origin_pages_orientations)
-        ]
+        pass
 
     @staticmethod
     def _generate_crops(
@@ -119,14 +92,7 @@ class _OCRPredictor:
         assume_straight_pages: bool = False,
         assume_horizontal: bool = False,
     ) -> list[list[np.ndarray]]:
-        if assume_straight_pages:
-            crops = [extract_crops(page, _boxes[:, :4]) for page, _boxes in zip(pages, loc_preds)]
-        else:
-            crops = [
-                extract_rcrops(page, _boxes[:, :4], assume_horizontal=assume_horizontal)
-                for page, _boxes in zip(pages, loc_preds)
-            ]
-        return crops
+        pass
 
     @staticmethod
     def _prepare_crops(
@@ -135,17 +101,7 @@ class _OCRPredictor:
         assume_straight_pages: bool = False,
         assume_horizontal: bool = False,
     ) -> tuple[list[list[np.ndarray]], list[np.ndarray]]:
-        crops = _OCRPredictor._generate_crops(pages, loc_preds, assume_straight_pages, assume_horizontal)
-
-        # Avoid sending zero-sized crops
-        is_kept = [[all(s > 0 for s in crop.shape) for crop in page_crops] for page_crops in crops]
-        crops = [
-            [crop for crop, _kept in zip(page_crops, page_kept) if _kept]
-            for page_crops, page_kept in zip(crops, is_kept)
-        ]
-        loc_preds = [_boxes[_kept] for _boxes, _kept in zip(loc_preds, is_kept)]
-
-        return crops, loc_preds
+        pass
 
     def _rectify_crops(
         self,
@@ -153,19 +109,7 @@ class _OCRPredictor:
         loc_preds: list[np.ndarray],
     ) -> tuple[list[list[np.ndarray]], list[np.ndarray], list[tuple[int, float]]]:
         # Work at a page level
-        orientations, classes, probs = zip(*[self.crop_orientation_predictor(page_crops) for page_crops in crops])  # type: ignore[misc]
-        rect_crops = [rectify_crops(page_crops, orientation) for page_crops, orientation in zip(crops, orientations)]
-        rect_loc_preds = [
-            rectify_loc_preds(page_loc_preds, orientation) if len(page_loc_preds) > 0 else page_loc_preds
-            for page_loc_preds, orientation in zip(loc_preds, orientations)
-        ]
-        # Flatten to list of tuples with (value, confidence)
-        crop_orientations = [
-            (orientation, prob)
-            for page_classes, page_probs in zip(classes, probs)
-            for orientation, prob in zip(page_classes, page_probs)
-        ]
-        return rect_crops, rect_loc_preds, crop_orientations  # type: ignore[return-value]
+        pass
 
     @staticmethod
     def _process_predictions(
@@ -173,17 +117,7 @@ class _OCRPredictor:
         word_preds: list[tuple[str, float]],
         crop_orientations: list[dict[str, Any]],
     ) -> tuple[list[np.ndarray], list[list[tuple[str, float]]], list[list[dict[str, Any]]]]:
-        text_preds = []
-        crop_orientation_preds = []
-        if len(loc_preds) > 0:
-            # Text & crop orientation predictions at page level
-            _idx = 0
-            for page_boxes in loc_preds:
-                text_preds.append(word_preds[_idx : _idx + page_boxes.shape[0]])
-                crop_orientation_preds.append(crop_orientations[_idx : _idx + page_boxes.shape[0]])
-                _idx += page_boxes.shape[0]
-
-        return loc_preds, text_preds, crop_orientation_preds
+        pass
 
     def add_hook(self, hook: Callable) -> None:
         """Add a hook to the predictor
@@ -191,4 +125,4 @@ class _OCRPredictor:
         Args:
             hook: a callable that takes as input the `loc_preds` and returns the modified `loc_preds`
         """
-        self.hooks.append(hook)
+        pass

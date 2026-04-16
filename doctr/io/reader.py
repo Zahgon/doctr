@@ -35,7 +35,7 @@ class DocumentFile:
         Returns:
             the list of pages decoded as numpy ndarray of shape H x W x 3
         """
-        return read_pdf(file, **kwargs)
+        pass
 
     @classmethod
     def from_url(cls, url: str, **kwargs) -> list[np.ndarray]:
@@ -51,13 +51,7 @@ class DocumentFile:
         Returns:
             the list of pages decoded as numpy ndarray of shape H x W x 3
         """
-        requires_package(
-            "weasyprint",
-            "`.from_url` requires weasyprint installed.\n"
-            + "Installation instructions: https://doc.courtbouillon.org/weasyprint/stable/first_steps.html#installation",
-        )
-        pdf_stream = read_html(url)
-        return cls.from_pdf(pdf_stream, **kwargs)
+        pass
 
     @classmethod
     def from_images(cls, files: Sequence[AbstractFile] | AbstractFile, **kwargs) -> list[np.ndarray]:
@@ -73,7 +67,4 @@ class DocumentFile:
         Returns:
             the list of pages decoded as numpy ndarray of shape H x W x 3
         """
-        if isinstance(files, (str, Path, bytes)):
-            files = [files]
-
-        return [read_img_as_numpy(file, **kwargs) for file in files]
+        pass

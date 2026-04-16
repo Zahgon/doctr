@@ -90,44 +90,7 @@ class ViTSTR(_ViTSTR, nn.Module):
         return_model_output: bool = False,
         return_preds: bool = False,
     ) -> dict[str, Any]:
-        features = self.feat_extractor(x)["features"]  # (batch_size, patches_seqlen, d_model)
-
-        if target is not None:
-            _gt, _seq_len = self.build_target(target)
-            gt, seq_len = torch.from_numpy(_gt).to(dtype=torch.long), torch.tensor(_seq_len)
-            gt, seq_len = gt.to(x.device), seq_len.to(x.device)
-
-        if self.training and target is None:
-            raise ValueError("Need to provide labels during training")
-
-        # borrowed from : https://github.com/baudm/parseq/blob/main/strhub/models/vitstr/model.py
-        features = features[:, : self.max_length]  # (batch_size, max_length, d_model)
-        B, N, E = features.size()
-        features = features.reshape(B * N, E)
-        logits = self.head(features).view(B, N, len(self.vocab) + 1)  # (batch_size, max_length, vocab + 1)
-        decoded_features = _bf16_to_float32(logits[:, 1:])  # remove cls_token
-
-        out: dict[str, Any] = {}
-        if self.exportable:
-            out["logits"] = decoded_features
-            return out
-
-        if return_model_output:
-            out["out_map"] = decoded_features
-
-        if target is None or return_preds:
-            # Disable for torch.compile compatibility
-            @torch.compiler.disable
-            def _postprocess(decoded_features: torch.Tensor) -> list[tuple[str, float]]:
-                return self.postprocessor(decoded_features)
-
-            # Post-process boxes
-            out["preds"] = _postprocess(decoded_features)
-
-        if target is not None:
-            out["loss"] = self.compute_loss(decoded_features, gt, seq_len)
-
-        return out
+        pass
 
     @staticmethod
     def compute_loss(
@@ -146,19 +109,7 @@ class ViTSTR(_ViTSTR, nn.Module):
         Returns:
             The loss of the model on the batch
         """
-        # Input length : number of steps
-        input_len = model_output.shape[1]
-        # Add one for additional <eos> token (sos disappear in shift!)
-        seq_len = seq_len + 1
-        # Compute loss: don't forget to shift gt! Otherwise the model learns to output the gt[t-1]!
-        # The "masked" first gt char is <sos>.
-        cce = F.cross_entropy(model_output.permute(0, 2, 1), gt[:, 1:], reduction="none")
-        # Compute mask
-        mask_2d = torch.arange(input_len, device=model_output.device)[None, :] >= seq_len[:, None]
-        cce[mask_2d] = 0
-
-        ce_loss = cce.sum(1) / seq_len.to(dtype=model_output.dtype)
-        return ce_loss.mean()
+        pass
 
 
 class ViTSTRPostProcessor(_ViTSTRPostProcessor):
@@ -198,34 +149,7 @@ def _vitstr(
     **kwargs: Any,
 ) -> ViTSTR:
     # Patch the config
-    _cfg = deepcopy(default_cfgs[arch])
-    _cfg["vocab"] = kwargs.get("vocab", _cfg["vocab"])
-    _cfg["input_shape"] = kwargs.get("input_shape", _cfg["input_shape"])
-    patch_size = kwargs.get("patch_size", (4, 8))
-
-    kwargs["vocab"] = _cfg["vocab"]
-    kwargs["input_shape"] = _cfg["input_shape"]
-
-    # Feature extractor
-    feat_extractor = IntermediateLayerGetter(
-        # NOTE: we don't use a pretrained backbone for non-rectangular patches to avoid the pos embed mismatch
-        backbone_fn(False, input_shape=_cfg["input_shape"], patch_size=patch_size),  # type: ignore[call-arg]
-        {layer: "features"},
-    )
-
-    kwargs.pop("patch_size", None)
-    kwargs.pop("pretrained_backbone", None)
-
-    # Build the model
-    model = ViTSTR(feat_extractor, cfg=_cfg, **kwargs)
-    # Load pretrained parameters
-    if pretrained:
-        # The number of classes is not the same as the number of classes in the pretrained model =>
-        # remove the last layer weights
-        _ignore_keys = ignore_keys if _cfg["vocab"] != default_cfgs[arch]["vocab"] else None
-        model.from_pretrained(default_cfgs[arch]["url"], ignore_keys=_ignore_keys)
-
-    return model
+    pass
 
 
 def vitstr_small(pretrained: bool = False, **kwargs: Any) -> ViTSTR:
@@ -245,16 +169,7 @@ def vitstr_small(pretrained: bool = False, **kwargs: Any) -> ViTSTR:
     Returns:
         text recognition architecture
     """
-    return _vitstr(
-        "vitstr_small",
-        pretrained,
-        vit_s,
-        "1",
-        embedding_units=384,
-        patch_size=(4, 8),
-        ignore_keys=["head.weight", "head.bias"],
-        **kwargs,
-    )
+    pass
 
 
 def vitstr_base(pretrained: bool = False, **kwargs: Any) -> ViTSTR:
@@ -274,13 +189,4 @@ def vitstr_base(pretrained: bool = False, **kwargs: Any) -> ViTSTR:
     Returns:
         text recognition architecture
     """
-    return _vitstr(
-        "vitstr_base",
-        pretrained,
-        vit_b,
-        "1",
-        embedding_units=768,
-        patch_size=(4, 8),
-        ignore_keys=["head.weight", "head.bias"],
-        **kwargs,
-    )
+    pass

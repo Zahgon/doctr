@@ -28,7 +28,7 @@ class DetectionPostProcessor(NestedObject):
         self._opening_kernel: np.ndarray = np.ones((3, 3), dtype=np.uint8)
 
     def extra_repr(self) -> str:
-        return f"bin_thresh={self.bin_thresh}, box_thresh={self.box_thresh}"
+        pass
 
     @staticmethod
     def box_score(pred: np.ndarray, points: np.ndarray, assume_straight_pages: bool = True) -> float:
@@ -42,20 +42,7 @@ class DetectionPostProcessor(NestedObject):
         Returns:
             polygon objectness
         """
-        h, w = pred.shape[:2]
-
-        if assume_straight_pages:
-            xmin = np.clip(np.floor(points[:, 0].min()).astype(np.int32), 0, w - 1)
-            xmax = np.clip(np.ceil(points[:, 0].max()).astype(np.int32), 0, w - 1)
-            ymin = np.clip(np.floor(points[:, 1].min()).astype(np.int32), 0, h - 1)
-            ymax = np.clip(np.ceil(points[:, 1].max()).astype(np.int32), 0, h - 1)
-            return pred[ymin : ymax + 1, xmin : xmax + 1].mean()
-
-        else:
-            mask: np.ndarray = np.zeros((h, w), np.int32)
-            cv2.fillPoly(mask, [points.astype(np.int32)], 1.0)
-            product = pred * mask
-            return np.sum(product) / np.count_nonzero(product)
+        pass
 
     def bitmap_to_boxes(
         self,

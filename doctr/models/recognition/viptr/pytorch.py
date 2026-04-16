@@ -57,16 +57,7 @@ class VIPTRPostProcessor(RecognitionPostProcessor):
         Returns:
             A list of tuples: (word, confidence)
         """
-        # Gather the most confident characters, and assign the smallest conf among those to the sequence prob
-        probs = F.softmax(logits, dim=-1).max(dim=-1).values.min(dim=1).values
-
-        # collapse best path (using itertools.groupby), map to chars, join char list to string
-        words = [
-            decode_sequence([k for k, _ in groupby(seq.tolist()) if k != blank], vocab)
-            for seq in torch.argmax(logits, dim=-1)
-        ]
-
-        return list(zip(words, probs.tolist()))
+        pass
 
     def __call__(self, logits: torch.Tensor) -> list[tuple[str, float]]:
         """Performs decoding of raw output with CTC and decoding of CTC predictions
@@ -142,41 +133,7 @@ class VIPTR(RecognitionModel, nn.Module):
         return_model_output: bool = False,
         return_preds: bool = False,
     ) -> dict[str, Any]:
-        if target is not None:
-            _gt, _seq_len = self.build_target(target)
-            gt, seq_len = torch.from_numpy(_gt).to(dtype=torch.long), torch.tensor(_seq_len)
-            gt, seq_len = gt.to(x.device), seq_len.to(x.device)
-
-        if self.training and target is None:
-            raise ValueError("Need to provide labels during training")
-
-        features = self.feat_extractor(x)["features"]  # (B, max_len, embed_dim)
-        B, N, E = features.size()
-        logits = self.head(features).view(B, N, len(self.vocab) + 1)
-
-        decoded_features = _bf16_to_float32(logits)
-
-        out: dict[str, Any] = {}
-        if self.exportable:
-            out["logits"] = decoded_features
-            return out
-
-        if return_model_output:
-            out["out_map"] = decoded_features
-
-        if target is None or return_preds:
-            # Disable for torch.compile compatibility
-            @torch.compiler.disable
-            def _postprocess(decoded_features: torch.Tensor) -> list[tuple[str, float]]:
-                return self.postprocessor(decoded_features)
-
-            # Post-process boxes
-            out["preds"] = _postprocess(decoded_features)
-
-        if target is not None:
-            out["loss"] = self.compute_loss(decoded_features, gt, seq_len, len(self.vocab))
-
-        return out
+        pass
 
     @staticmethod
     def compute_loss(
@@ -196,21 +153,7 @@ class VIPTR(RecognitionModel, nn.Module):
         Returns:
             The loss of the model on the batch
         """
-        batch_len = model_output.shape[0]
-        input_length = model_output.shape[1] * torch.ones(size=(batch_len,), dtype=torch.int32)
-        # N x T x C -> T x N x C
-        logits = model_output.permute(1, 0, 2)
-        probs = F.log_softmax(logits, dim=-1)
-        ctc_loss = F.ctc_loss(
-            probs,
-            gt,
-            input_length,
-            seq_len,
-            blank_idx,
-            zero_infinity=True,
-        )
-
-        return ctc_loss
+        pass
 
 
 def _viptr(
@@ -222,32 +165,7 @@ def _viptr(
     ignore_keys: list[str] | None = None,
     **kwargs: Any,
 ) -> VIPTR:
-    pretrained_backbone = pretrained_backbone and not pretrained
-
-    # Patch the config
-    _cfg = deepcopy(default_cfgs[arch])
-    _cfg["vocab"] = kwargs.get("vocab", _cfg["vocab"])
-    _cfg["input_shape"] = kwargs.get("input_shape", _cfg["input_shape"])
-
-    # Feature extractor
-    feat_extractor = IntermediateLayerGetter(
-        backbone_fn(pretrained_backbone, input_shape=_cfg["input_shape"]),  # type: ignore[call-arg]
-        {layer: "features"},
-    )
-
-    kwargs["vocab"] = _cfg["vocab"]
-    kwargs["input_shape"] = _cfg["input_shape"]
-
-    model = VIPTR(feat_extractor, cfg=_cfg, **kwargs)
-
-    # Load pretrained parameters
-    if pretrained:
-        # The number of classes is not the same as the number of classes in the pretrained model =>
-        # remove the last layer weights
-        _ignore_keys = ignore_keys if _cfg["vocab"] != default_cfgs[arch]["vocab"] else None
-        model.from_pretrained(default_cfgs[arch]["url"], ignore_keys=_ignore_keys)
-
-    return model
+    pass
 
 
 def viptr_tiny(pretrained: bool = False, **kwargs: Any) -> VIPTR:
@@ -267,11 +185,4 @@ def viptr_tiny(pretrained: bool = False, **kwargs: Any) -> VIPTR:
     Returns:
         VIPTR: a VIPTR model instance
     """
-    return _viptr(
-        "viptr_tiny",
-        pretrained,
-        vip_tiny,
-        "5",
-        ignore_keys=["head.weight", "head.bias"],
-        **kwargs,
-    )
+    pass

@@ -109,20 +109,7 @@ def ocr_predictor(
     Returns:
         OCR predictor
     """
-    return _predictor(
-        det_arch,
-        reco_arch,
-        pretrained,
-        pretrained_backbone=pretrained_backbone,
-        assume_straight_pages=assume_straight_pages,
-        preserve_aspect_ratio=preserve_aspect_ratio,
-        symmetric_pad=symmetric_pad,
-        export_as_straight_boxes=export_as_straight_boxes,
-        detect_orientation=detect_orientation,
-        straighten_pages=straighten_pages,
-        detect_language=detect_language,
-        **kwargs,
-    )
+    pass
 
 
 def _kie_predictor(
@@ -141,35 +128,7 @@ def _kie_predictor(
     **kwargs,
 ) -> KIEPredictor:
     # Detection
-    det_predictor = detection_predictor(
-        det_arch,
-        pretrained=pretrained,
-        pretrained_backbone=pretrained_backbone,
-        batch_size=det_bs,
-        assume_straight_pages=assume_straight_pages,
-        preserve_aspect_ratio=preserve_aspect_ratio,
-        symmetric_pad=symmetric_pad,
-    )
-
-    # Recognition
-    reco_predictor = recognition_predictor(
-        reco_arch,
-        pretrained=pretrained,
-        pretrained_backbone=pretrained_backbone,
-        batch_size=reco_bs,
-    )
-
-    return KIEPredictor(
-        det_predictor,
-        reco_predictor,
-        assume_straight_pages=assume_straight_pages,
-        preserve_aspect_ratio=preserve_aspect_ratio,
-        symmetric_pad=symmetric_pad,
-        detect_orientation=detect_orientation,
-        straighten_pages=straighten_pages,
-        detect_language=detect_language,
-        **kwargs,
-    )
+    pass
 
 
 def kie_predictor(
@@ -221,17 +180,4 @@ def kie_predictor(
     Returns:
         KIE predictor
     """
-    return _kie_predictor(
-        det_arch,
-        reco_arch,
-        pretrained,
-        pretrained_backbone=pretrained_backbone,
-        assume_straight_pages=assume_straight_pages,
-        preserve_aspect_ratio=preserve_aspect_ratio,
-        symmetric_pad=symmetric_pad,
-        export_as_straight_boxes=export_as_straight_boxes,
-        detect_orientation=detect_orientation,
-        straighten_pages=straighten_pages,
-        detect_language=detect_language,
-        **kwargs,
-    )
+    pass

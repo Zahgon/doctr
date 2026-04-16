@@ -77,19 +77,8 @@ class DetectionDataset(AbstractDataset):
             geoms: bounding boxes as np array
             polygons_classes: list of classes for each bounding box
         """
-        if isinstance(polygons, list):
-            self._class_names += [CLASS_NAME]
-            polygons_classes = [CLASS_NAME for _ in polygons]
-            _polygons: np.ndarray = np.asarray(polygons, dtype=np_dtype)
-        elif isinstance(polygons, dict):
-            self._class_names += list(polygons.keys())
-            polygons_classes = [k for k, v in polygons.items() for _ in v]
-            _polygons = np.concatenate([np.asarray(poly, dtype=np_dtype) for poly in polygons.values() if poly], axis=0)
-        else:
-            raise TypeError(f"polygons should be a dictionary or list, it was {type(polygons)}")
-        geoms = _polygons if use_polygons else np.concatenate((_polygons.min(axis=1), _polygons.max(axis=1)), axis=1)
-        return geoms, polygons_classes
+        pass
 
     @property
     def class_names(self):
-        return sorted(set(self._class_names))
+        pass

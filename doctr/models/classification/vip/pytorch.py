@@ -51,7 +51,7 @@ class ClassifierHead(nn.Module):
         self.fc = nn.Linear(in_features, out_features)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.fc(x.mean(dim=1))
+        pass
 
 
 class VIPBlock(nn.Module):
@@ -94,33 +94,7 @@ class VIPBlock(nn.Module):
         Returns:
             Transformed tensor
         """
-        b, h, w, C = x.shape
-
-        # Local or Mixed
-        if self.global_unit is None:
-            # local or global only
-            for blk in self.local_unit:
-                # Flatten to (B, H*W, C)
-                x = x.reshape(b, -1, C)
-                x = blk(x, (h, w))
-                x = x.reshape(b, h, w, -1)
-        else:
-            # Mixed
-            for lblk, gblk in zip(self.local_unit, self.global_unit):
-                x = x.reshape(b, -1, C)
-                # chunk into two halves
-                x1, x2 = torch.chunk(x, chunks=2, dim=2)
-                x1 = lblk(x1, (h, w))
-                x2 = gblk(x2, (h, w))
-                x = torch.cat([x1, x2], dim=2)
-                x = x.transpose(1, 2).contiguous().reshape(b, -1, h, w)
-                x = self.proj(x) + x  # type: ignore[misc]
-                x = x.permute(0, 2, 3, 1).contiguous()
-
-        if isinstance(self.downsample, nn.Module):
-            x = self.downsample(x)
-
-        return x
+        pass
 
 
 class VIPNet(nn.Sequential):
@@ -220,15 +194,7 @@ class VIPNet(nn.Sequential):
         self.apply(self._init_weights)
 
     def _init_weights(self, m):
-        if isinstance(m, nn.Linear):
-            nn.init.trunc_normal_(m.weight, std=0.02)
-            if m.bias is not None:
-                nn.init.constant_(m.bias, 0)
-        elif isinstance(m, nn.Conv2d):
-            nn.init.kaiming_normal_(m.weight, mode="fan_out", nonlinearity="relu")
-        elif isinstance(m, (nn.LayerNorm, nn.BatchNorm2d)):
-            nn.init.constant_(m.bias, 0)
-            nn.init.constant_(m.weight, 1.0)
+        pass
 
     def from_pretrained(self, path_or_url: str, **kwargs: Any) -> None:
         """Load pretrained parameters onto the model
@@ -282,20 +248,7 @@ def vip_base(pretrained: bool = False, **kwargs: Any) -> VIPNet:
     Returns:
         VIPNet model
     """
-    return _vip(
-        "vip_base",
-        pretrained,
-        in_channels=3,
-        out_dim=256,
-        embed_dims=[128, 256, 384],
-        depths=[3, 6, 9],
-        num_heads=[4, 8, 12],
-        mlp_ratios=[4, 4, 4],
-        split_sizes=[1, 2, 4],
-        sr_ratios=[4, 2, 2],
-        ignore_keys=["6.fc.weight", "6.fc.bias"],
-        **kwargs,
-    )
+    pass
 
 
 def _vip(
@@ -365,18 +318,7 @@ def _vip_local_mixer(
     Returns:
         A VIPBlock (local attention) for one stage of the VIP network.
     """
-    blocks = nn.ModuleList([
-        CrossShapedWindowAttention(
-            dim=embed_dim,
-            num_heads=num_heads,
-            mlp_ratio=mlp_ratio,
-            qkv_bias=True,
-            split_size=split_size,
-            drop_path=drop_path[i],
-        )
-        for i in range(depth)
-    ])
-    return VIPBlock(embed_dim, local_unit=blocks, downsample=downsample, out_dim=out_dim)
+    pass
 
 
 ############################################
@@ -409,22 +351,7 @@ def _vip_global_mha_mixer(
     Returns:
         A VIPBlock (global MHA) for one stage of the VIP network.
     """
-    blocks = nn.ModuleList([
-        MultiHeadSelfAttention(
-            dim=embed_dim,
-            num_heads=num_heads,
-            mlp_ratio=mlp_ratio,
-            qkv_bias=True,
-            drop_path_rate=drop_path[i],
-        )
-        for i in range(depth)
-    ])
-    return VIPBlock(
-        embed_dim,
-        local_unit=blocks,  # In this context, they are "global" blocks but stored in local_unit
-        downsample=downsample,
-        out_dim=out_dim,
-    )
+    pass
 
 
 ############################################
@@ -457,49 +384,4 @@ def _vip_mixed_mixer(
     Returns:
         A VIPBlock (mixed local+global) for one stage of the VIP network.
     """
-    # an inner dimension for the conv-projection
-    inner_dim = max(16, embed_dim // 8)
-    proj = nn.Sequential(
-        nn.Conv2d(embed_dim, embed_dim, kernel_size=3, padding=1, groups=embed_dim),
-        nn.GELU(),
-        nn.BatchNorm2d(embed_dim),
-        nn.Conv2d(embed_dim, inner_dim, kernel_size=1),
-        nn.GELU(),
-        nn.BatchNorm2d(inner_dim),
-        nn.Conv2d(inner_dim, embed_dim, kernel_size=1),
-        nn.BatchNorm2d(embed_dim),
-    )
-
-    # local half blocks
-    local_unit = nn.ModuleList([
-        CrossShapedWindowAttention(
-            dim=embed_dim // 2,
-            num_heads=num_heads,
-            mlp_ratio=mlp_ratio,
-            qkv_bias=True,
-            split_size=split_size,
-            drop_path=drop_path[i],
-        )
-        for i in range(depth)
-    ])
-
-    # global half blocks
-    global_unit = nn.ModuleList([
-        OSRABlock(
-            dim=embed_dim // 2,
-            sr_ratio=sr_ratio,
-            num_heads=num_heads // 2,
-            mlp_ratio=mlp_ratio,
-            drop_path=drop_path[i],
-        )
-        for i in range(depth)
-    ])
-
-    return VIPBlock(
-        embed_dim,
-        local_unit=local_unit,
-        global_unit=global_unit,
-        proj=proj,
-        downsample=downsample,
-        out_dim=out_dim,
-    )
+    pass

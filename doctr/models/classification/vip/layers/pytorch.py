@@ -32,7 +32,7 @@ class PermuteLayer(nn.Module):
         self.dims = dims
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return x.permute(self.dims).contiguous()
+        pass
 
 
 class SqueezeLayer(nn.Module):
@@ -43,7 +43,7 @@ class SqueezeLayer(nn.Module):
         self.dim = dim
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return x.squeeze(self.dim)
+        pass
 
 
 class PatchEmbed(nn.Module):
@@ -82,7 +82,7 @@ class PatchEmbed(nn.Module):
         Returns:
             A float tensor of shape (b, h/4, w/4, embed_dim).
         """
-        return self.proj(x).permute(0, 2, 3, 1)
+        pass
 
 
 class Attention(nn.Module):
@@ -128,18 +128,7 @@ class Attention(nn.Module):
         Returns:
             A float tensor of shape (b, n, c) with attended information.
         """
-        _, n, c = x.shape
-        qkv = self.qkv(x).reshape((-1, n, 3, self.num_heads, c // self.num_heads)).permute((2, 0, 3, 1, 4))
-        q, k, v = qkv[0] * self.scale, qkv[1], qkv[2]
-
-        attn = q.matmul(k.permute((0, 1, 3, 2)))
-        attn = nn.functional.softmax(attn, dim=-1)
-        attn = self.attn_drop(attn)
-
-        x = attn.matmul(v).permute((0, 2, 1, 3)).contiguous().reshape((-1, n, c))
-        x = self.proj(x)
-        x = self.proj_drop(x)
-        return x
+        pass
 
 
 class MultiHeadSelfAttention(nn.Module):
@@ -190,9 +179,7 @@ class MultiHeadSelfAttention(nn.Module):
         Returns:
             A float tensor of shape (b, n, c) after self-attention and MLP.
         """
-        x = x + self.drop_path(self.mixer(self.norm1(x)))
-        x = x + self.drop_path(self.mlp(self.norm2(x)))
-        return x
+        pass
 
 
 class OverlappedSpatialReductionAttention(nn.Module):
@@ -261,23 +248,7 @@ class OverlappedSpatialReductionAttention(nn.Module):
         Returns:
             A float tensor of shape (b, n, c) with updated representations.
         """
-        b, n, c = x.shape
-        h, w = size
-        x = x.permute(0, 2, 1).reshape(b, -1, h, w)
-
-        q = self.q(x).reshape(b, self.num_heads, c // self.num_heads, -1).transpose(-1, -2)
-        kv = self.sr(x)
-        kv = self.local_conv(kv) + kv
-        k, v = torch.chunk(self.kv(kv), chunks=2, dim=1)
-        k = k.reshape(b, self.num_heads, c // self.num_heads, -1)
-        v = v.reshape(b, self.num_heads, c // self.num_heads, -1).transpose(-1, -2)
-
-        attn = (q @ k) * self.scale
-        attn = torch.softmax(attn, dim=-1)
-        attn = self.attn_drop(attn)
-        x = (attn @ v).transpose(-1, -2).reshape(b, c, -1)
-        x = x.permute(0, 2, 1)
-        return x
+        pass
 
 
 class OSRABlock(nn.Module):
@@ -324,9 +295,7 @@ class OSRABlock(nn.Module):
         Returns:
             A float tensor of shape (b, n, c) with globally mixed features.
         """
-        x = x + self.drop_path(self.token_mixer(self.norm1(x), size))
-        x = x + self.drop_path(self.mlp(self.norm2(x)))
-        return x
+        pass
 
 
 class PatchMerging(nn.Module):
@@ -357,9 +326,7 @@ class PatchMerging(nn.Module):
         Returns:
             A float tensor of shape (b, h//2, w, out_dim).
         """
-        x = x.permute(0, 3, 1, 2)
-        x = self.reduction(x).permute(0, 2, 3, 1)
-        return self.norm(x)
+        pass
 
 
 class LePEAttention(nn.Module):
@@ -414,10 +381,7 @@ class LePEAttention(nn.Module):
         Returns:
             A float tensor of shape (b', h_sp*w_sp, c), where b' = b * (h//h_sp) * (w//w_sp).
         """
-        b, c, h, w = img.shape
-        img_reshape = img.view(b, c, h // h_sp, h_sp, w // w_sp, w_sp)
-        img_perm = img_reshape.permute(0, 2, 4, 3, 5, 1).reshape(-1, h_sp * w_sp, c)
-        return img_perm
+        pass
 
     def windows2img(self, img_splits_hw: torch.Tensor, h_sp: int, w_sp: int, h: int, w: int) -> torch.Tensor:
         """
@@ -433,12 +397,7 @@ class LePEAttention(nn.Module):
         Returns:
             A float tensor of shape (b, h, w, c).
         """
-        b_merged = img_splits_hw.shape[0] // ((h * w) // (h_sp * w_sp))
-        img = img_splits_hw.view(b_merged, h // h_sp, w // w_sp, h_sp, w_sp, -1)
-        # contiguous() required to ensure the tensor has a contiguous memory layout
-        # after permute, allowing the subsequent view operation to work correctly.
-        img = img.permute(0, 1, 3, 2, 4, 5).contiguous().view(b_merged, h, w, -1)
-        return img
+        pass
 
     def _get_split(self, size: tuple[int, int]) -> tuple[int, int]:
         """
@@ -450,15 +409,7 @@ class LePEAttention(nn.Module):
         Returns:
             A tuple (h_sp, w_sp) indicating split window dimensions.
         """
-        h, w = size
-        if self.idx == -1:
-            return h, w
-        elif self.idx == 0:
-            return h, self.split_size
-        elif self.idx == 1:
-            return self.split_size, w
-        else:
-            raise ValueError("idx must be -1, 0, or 1")
+        pass
 
     def im2cswin(self, x: torch.Tensor, size: tuple[int, int]) -> torch.Tensor:
         """
@@ -471,14 +422,7 @@ class LePEAttention(nn.Module):
         Returns:
             A float tensor of shape (b', num_heads, h_sp*w_sp, c//num_heads).
         """
-        b, n, c = x.shape
-        h, w = size
-        x = x.transpose(-2, -1).view(b, c, h, w)
-        h_sp, w_sp = self._get_split(size)
-
-        x = self.img2windows(x, h_sp, w_sp)
-        x = x.reshape(-1, h_sp * w_sp, self.num_heads, c // self.num_heads).permute(0, 2, 1, 3)
-        return x
+        pass
 
     def get_lepe(self, x: torch.Tensor, size: tuple[int, int]) -> tuple[torch.Tensor, torch.Tensor]:
         """
@@ -492,19 +436,7 @@ class LePEAttention(nn.Module):
             x: A float tensor rearranged for V in shape (b', num_heads, n_window, c//num_heads).
             lepe: A position encoding tensor of the same shape as x.
         """
-        b, n, c = x.shape
-        h, w = size
-        x = x.transpose(-2, -1).view(b, c, h, w)
-        h_sp, w_sp = self._get_split(size)
-
-        x = x.view(b, c, h // h_sp, h_sp, w // w_sp, w_sp)
-        x = x.permute(0, 2, 4, 1, 3, 5).reshape(-1, c, h_sp, w_sp)  # b', c, h_sp, w_sp
-
-        lepe = self.get_v(x)
-        lepe = lepe.reshape(-1, self.num_heads, c // self.num_heads, h_sp * w_sp).permute(0, 1, 3, 2)
-
-        x = x.reshape(-1, self.num_heads, c // self.num_heads, h_sp * w_sp).permute(0, 1, 3, 2)
-        return x, lepe
+        pass
 
     def forward(self, qkv: torch.Tensor, size: tuple[int, int]) -> torch.Tensor:
         """
@@ -520,26 +452,7 @@ class LePEAttention(nn.Module):
         Returns:
             A float tensor of shape (b, n, c) after cross-shaped window attention with LePE.
         """
-        q, k, v = qkv[0], qkv[1], qkv[2]
-
-        h, w = size
-        b, n, c = q.shape
-
-        h_sp, w_sp = self._get_split(size)
-        q = self.im2cswin(q, size)
-        k = self.im2cswin(k, size)
-        v, lepe = self.get_lepe(v, size)
-
-        q = q * self.scale
-        attn = q @ k.transpose(-2, -1)  # (b', head, n_window, n_window)
-        attn = nn.functional.softmax(attn, dim=-1)
-        attn = self.attn_drop(attn)
-
-        x = (attn @ v) + lepe
-        x = x.transpose(1, 2).reshape(-1, h_sp * w_sp, c)
-        # Window2Img
-        x = self.windows2img(x, h_sp, w_sp, h, w).view(b, -1, c)
-        return x
+        pass
 
 
 class CrossShapedWindowAttention(nn.Module):
@@ -600,16 +513,4 @@ class CrossShapedWindowAttention(nn.Module):
         Returns:
             A float tensor of shape (b, n, c) after cross-shaped window attention.
         """
-        b, _, c = x.shape
-        qkv = self.qkv(self.norm1(x)).reshape(b, -1, 3, c).permute(2, 0, 1, 3)
-
-        # Split QKV for each half, then apply cross-shaped window attention
-        x1 = self.attns[0](qkv[:, :, :, : c // 2], size)
-        x2 = self.attns[1](qkv[:, :, :, c // 2 :], size)
-
-        # Project and merge
-        merged = self.proj(torch.cat([x1, x2], dim=2))
-        x = x + self.drop_path(merged)
-
-        # MLP
-        return x + self.drop_path(self.mlp(self.norm2(x)))
+        pass

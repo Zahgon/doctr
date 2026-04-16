@@ -23,14 +23,7 @@ class DropPath(nn.Module):
         self.scale_by_keep = scale_by_keep
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        if self.drop_prob == 0.0 or not self.training:
-            return x
-        keep_prob = 1 - self.drop_prob
-        shape = (x.shape[0],) + (1,) * (x.ndim - 1)  # work with different dimensions
-        random_tensor = x.new_empty(shape).bernoulli_(keep_prob)
-        if keep_prob > 0.0 and self.scale_by_keep:
-            random_tensor.div_(keep_prob)
-        return x * random_tensor
+        pass
 
 
 class AdaptiveAvgPool2d(nn.Module):
@@ -44,19 +37,7 @@ class AdaptiveAvgPool2d(nn.Module):
         self.output_size = output_size
 
     def forward(self, x: torch.Tensor):
-        H_out, W_out = self.output_size
-        N, C, H, W = x.shape
-
-        out = torch.empty((N, C, H_out, W_out), device=x.device, dtype=x.dtype)
-        for oh in range(H_out):
-            start_h = (oh * H) // H_out
-            end_h = ((oh + 1) * H + H_out - 1) // H_out  # ceil((oh+1)*H / H_out)
-            for ow in range(W_out):
-                start_w = (ow * W) // W_out
-                end_w = ((ow + 1) * W + W_out - 1) // W_out  # ceil((ow+1)*W / W_out)
-                # average over the window
-                out[:, :, oh, ow] = x[:, :, start_h:end_h, start_w:end_w].mean(dim=(-2, -1))
-        return out
+        pass
 
 
 class FASTConvLayer(nn.Module):
@@ -126,17 +107,7 @@ class FASTConvLayer(nn.Module):
         self.rbr_identity = nn.BatchNorm2d(in_channels) if out_channels == in_channels and stride == 1 else None
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        if hasattr(self, "fused_conv"):
-            return self.activation(self.fused_conv(x))
-
-        main_outputs = self.bn(self.conv(x))
-        vertical_outputs = self.ver_bn(self.ver_conv(x)) if self.ver_conv is not None and self.ver_bn is not None else 0
-        horizontal_outputs = (
-            self.hor_bn(self.hor_conv(x)) if self.hor_bn is not None and self.hor_conv is not None else 0
-        )
-        id_out = self.rbr_identity(x) if self.rbr_identity is not None else 0
-
-        return self.activation(main_outputs + vertical_outputs + horizontal_outputs + id_out)
+        pass
 
     # The following logic is used to reparametrize the layer
     # Borrowed from: https://github.com/czczup/FAST/blob/main/models/utils/nas_utils.py

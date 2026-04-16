@@ -63,14 +63,10 @@ class FastNeck(nn.Module):
         ])
 
     def _upsample(self, x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
-        return F.interpolate(x, size=y.shape[-2:], mode="bilinear")
+        pass
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        f1, f2, f3, f4 = x
-        f1, f2, f3, f4 = [reduction(f) for reduction, f in zip(self.reduction, (f1, f2, f3, f4))]
-        f2, f3, f4 = [self._upsample(f, f1) for f in (f2, f3, f4)]
-        f = torch.cat((f1, f2, f3, f4), 1)
-        return f
+        pass
 
 
 class FastHead(nn.Sequential):
@@ -187,40 +183,7 @@ class FAST(_FAST, nn.Module):
         return_preds: bool = False,
     ) -> dict[str, torch.Tensor]:
         # Extract feature maps at different stages
-        feats = self.feat_extractor(x)
-        feats = [feats[str(idx)] for idx in range(len(feats))]
-        # Pass through the Neck & Head & Upsample
-        feat_concat = self.neck(feats)
-        logits = F.interpolate(self.prob_head(feat_concat), size=x.shape[-2:], mode="bilinear")
-
-        out: dict[str, Any] = {}
-        if self.exportable:
-            out["logits"] = logits
-            return out
-
-        if return_model_output or target is None or return_preds:
-            prob_map = _bf16_to_float32(torch.sigmoid(self.pooling(logits)))
-
-        if return_model_output:
-            out["out_map"] = prob_map
-
-        if target is None or return_preds:
-            # Disable for torch.compile compatibility
-            @torch.compiler.disable
-            def _postprocess(prob_map: torch.Tensor) -> list[dict[str, Any]]:
-                return [
-                    dict(zip(self.class_names, preds))
-                    for preds in self.postprocessor(prob_map.detach().cpu().permute((0, 2, 3, 1)).numpy())
-                ]
-
-            # Post-process boxes (keep only text predictions)
-            out["preds"] = _postprocess(prob_map)
-
-        if target is not None:
-            loss = self.compute_loss(logits, target)
-            out["loss"] = loss
-
-        return out
+        pass
 
     def compute_loss(
         self,
@@ -238,55 +201,7 @@ class FAST(_FAST, nn.Module):
         Returns:
             A loss tensor
         """
-        targets = self.build_target(target, out_map.shape[1:])  # type: ignore[arg-type]
-
-        seg_target, seg_mask = torch.from_numpy(targets[0]), torch.from_numpy(targets[1])
-        shrunken_kernel = torch.from_numpy(targets[2]).to(out_map.device)
-        seg_target, seg_mask = seg_target.to(out_map.device), seg_mask.to(out_map.device)
-
-        def ohem_sample(score: torch.Tensor, gt: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
-            masks = []
-            for class_idx in range(gt.shape[0]):
-                pos_num = int(torch.sum(gt[class_idx] > 0.5)) - int(
-                    torch.sum((gt[class_idx] > 0.5) & (mask[class_idx] <= 0.5))
-                )
-                neg_num = int(torch.sum(gt[class_idx] <= 0.5))
-                neg_num = int(min(pos_num * 3, neg_num))
-
-                if neg_num == 0 or pos_num == 0:
-                    masks.append(mask[class_idx])
-                    continue
-
-                neg_score_sorted, _ = torch.sort(-score[class_idx][gt[class_idx] <= 0.5])
-                threshold = -neg_score_sorted[neg_num - 1]
-
-                selected_mask = ((score[class_idx] >= threshold) | (gt[class_idx] > 0.5)) & (mask[class_idx] > 0.5)
-                masks.append(selected_mask)
-            # combine all masks to shape (len(masks), H, W)
-            return torch.stack(masks).unsqueeze(0).float()
-
-        if len(self.class_names) > 1:
-            kernels = torch.softmax(out_map, dim=1)
-            prob_map = torch.softmax(self.pooling(out_map), dim=1)
-        else:
-            kernels = torch.sigmoid(out_map)
-            prob_map = torch.sigmoid(self.pooling(out_map))
-
-        # As described in the paper, we use the Dice loss for the text segmentation map and the Dice loss scaled by 0.5.
-        selected_masks = torch.cat(
-            [ohem_sample(score, gt, mask) for score, gt, mask in zip(prob_map, seg_target, seg_mask)], 0
-        ).float()
-        inter = (selected_masks * prob_map * seg_target).sum((0, 2, 3))
-        cardinality = (selected_masks * (prob_map + seg_target)).sum((0, 2, 3))
-        text_loss = (1 - 2 * inter / (cardinality + eps)).mean() * 0.5
-
-        # As described in the paper, we use the Dice loss for the text kernel map.
-        selected_masks = seg_target * seg_mask
-        inter = (selected_masks * kernels * shrunken_kernel).sum((0, 2, 3))  # noqa
-        cardinality = (selected_masks * (kernels + shrunken_kernel)).sum((0, 2, 3))  # noqa
-        kernel_loss = (1 - 2 * inter / (cardinality + eps)).mean()
-
-        return text_loss + kernel_loss
+        pass
 
 
 def reparameterize(model: FAST | nn.Module) -> FAST:
@@ -337,30 +252,7 @@ def _fast(
     ignore_keys: list[str] | None = None,
     **kwargs: Any,
 ) -> FAST:
-    pretrained_backbone = pretrained_backbone and not pretrained
-
-    # Build the feature extractor
-    feat_extractor = IntermediateLayerGetter(
-        backbone_fn(pretrained_backbone),
-        {layer_name: str(idx) for idx, layer_name in enumerate(feat_layers)},
-    )
-
-    if not kwargs.get("class_names", None):
-        kwargs["class_names"] = default_cfgs[arch].get("class_names", [CLASS_NAME])
-    else:
-        kwargs["class_names"] = sorted(kwargs["class_names"])
-    # Build the model
-    model = FAST(feat_extractor, cfg=default_cfgs[arch], **kwargs)
-    # Load pretrained parameters
-    if pretrained:
-        # The number of class_names is not the same as the number of classes in the pretrained model =>
-        # remove the layer weights
-        _ignore_keys = (
-            ignore_keys if kwargs["class_names"] != default_cfgs[arch].get("class_names", [CLASS_NAME]) else None
-        )
-        model.from_pretrained(default_cfgs[arch]["url"], ignore_keys=_ignore_keys)
-
-    return model
+    pass
 
 
 def fast_tiny(pretrained: bool = False, **kwargs: Any) -> FAST:
@@ -380,14 +272,7 @@ def fast_tiny(pretrained: bool = False, **kwargs: Any) -> FAST:
     Returns:
         text detection architecture
     """
-    return _fast(
-        "fast_tiny",
-        pretrained,
-        textnet_tiny,
-        ["3", "4", "5", "6"],
-        ignore_keys=["prob_head.2.weight"],
-        **kwargs,
-    )
+    pass
 
 
 def fast_small(pretrained: bool = False, **kwargs: Any) -> FAST:
@@ -407,14 +292,7 @@ def fast_small(pretrained: bool = False, **kwargs: Any) -> FAST:
     Returns:
         text detection architecture
     """
-    return _fast(
-        "fast_small",
-        pretrained,
-        textnet_small,
-        ["3", "4", "5", "6"],
-        ignore_keys=["prob_head.2.weight"],
-        **kwargs,
-    )
+    pass
 
 
 def fast_base(pretrained: bool = False, **kwargs: Any) -> FAST:
@@ -434,11 +312,4 @@ def fast_base(pretrained: bool = False, **kwargs: Any) -> FAST:
     Returns:
         text detection architecture
     """
-    return _fast(
-        "fast_base",
-        pretrained,
-        textnet_base,
-        ["3", "4", "5", "6"],
-        ignore_keys=["prob_head.2.weight"],
-        **kwargs,
-    )
+    pass

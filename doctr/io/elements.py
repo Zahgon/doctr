@@ -98,12 +98,11 @@ class Word(Element):
         return self.value
 
     def extra_repr(self) -> str:
-        return f"value='{self.value}', confidence={self.confidence:.2}"
+        pass
 
     @classmethod
     def from_dict(cls, save_dict: dict[str, Any], **kwargs):
-        kwargs = {k: save_dict[k] for k in cls._exported_keys}
-        return cls(**kwargs)
+        pass
 
 
 class Artefact(Element):
@@ -130,12 +129,11 @@ class Artefact(Element):
         return f"[{self.type.upper()}]"
 
     def extra_repr(self) -> str:
-        return f"type='{self.type}', confidence={self.confidence:.2}"
+        pass
 
     @classmethod
     def from_dict(cls, save_dict: dict[str, Any], **kwargs):
-        kwargs = {k: save_dict[k] for k in cls._exported_keys}
-        return cls(**kwargs)
+        pass
 
 
 class Line(Element):
@@ -177,11 +175,7 @@ class Line(Element):
 
     @classmethod
     def from_dict(cls, save_dict: dict[str, Any], **kwargs):
-        kwargs = {k: save_dict[k] for k in cls._exported_keys}
-        kwargs.update({
-            "words": [Word.from_dict(_dict) for _dict in save_dict["words"]],
-        })
-        return cls(**kwargs)
+        pass
 
 
 class Prediction(Word):
@@ -192,7 +186,7 @@ class Prediction(Word):
         return self.value
 
     def extra_repr(self) -> str:
-        return f"value='{self.value}', confidence={self.confidence:.2}, bounding_box={self.geometry}"
+        pass
 
 
 class Block(Element):
@@ -240,12 +234,7 @@ class Block(Element):
 
     @classmethod
     def from_dict(cls, save_dict: dict[str, Any], **kwargs):
-        kwargs = {k: save_dict[k] for k in cls._exported_keys}
-        kwargs.update({
-            "lines": [Line.from_dict(_dict) for _dict in save_dict["lines"]],
-            "artefacts": [Artefact.from_dict(_dict) for _dict in save_dict["artefacts"]],
-        })
-        return cls(**kwargs)
+        pass
 
 
 class Page(Element):
@@ -285,7 +274,7 @@ class Page(Element):
         return block_break.join(b.render() for b in self.blocks)
 
     def extra_repr(self) -> str:
-        return f"dimensions={self.dimensions}"
+        pass
 
     def show(self, interactive: bool = True, preserve_aspect_ratio: bool = False, **kwargs) -> None:
         """Overlay the result on a given image
@@ -295,12 +284,7 @@ class Page(Element):
             preserve_aspect_ratio: pass True if you passed True to the predictor
             **kwargs: additional keyword arguments passed to the matplotlib.pyplot.show method
         """
-        requires_package("matplotlib", "`.show()` requires matplotlib & mplcursors installed")
-        requires_package("mplcursors", "`.show()` requires matplotlib & mplcursors installed")
-        import matplotlib.pyplot as plt
-
-        visualize_page(self.export(), self.page, interactive=interactive, preserve_aspect_ratio=preserve_aspect_ratio)
-        plt.show(**kwargs)
+        pass
 
     def synthesize(self, **kwargs) -> np.ndarray:
         """Synthesize the page from the predictions
@@ -311,7 +295,7 @@ class Page(Element):
         Returns:
             synthesized page
         """
-        return synthesize_page(self.export(), **kwargs)
+        pass
 
     def export_as_xml(self, file_title: str = "docTR - XML export (hOCR)") -> tuple[bytes, ET.ElementTree]:
         """Export the page as XML (hOCR-format)
@@ -323,105 +307,11 @@ class Page(Element):
         Returns:
             a tuple of the XML byte string, and its ElementTree
         """
-        p_idx = self.page_idx
-        block_count: int = 1
-        line_count: int = 1
-        word_count: int = 1
-        height, width = self.dimensions
-        language = self.language if "language" in self.language.keys() else "en"
-        # Create the XML root element
-        page_hocr = ETElement("html", attrib={"xmlns": "http://www.w3.org/1999/xhtml", "xml:lang": str(language)})
-        # Create the header / SubElements of the root element
-        head = SubElement(page_hocr, "head")
-        SubElement(head, "title").text = file_title
-        SubElement(head, "meta", attrib={"http-equiv": "Content-Type", "content": "text/html; charset=utf-8"})
-        SubElement(
-            head,
-            "meta",
-            attrib={"name": "ocr-system", "content": f"python-doctr {doctr.__version__}"},  # type: ignore[attr-defined]
-        )
-        SubElement(
-            head,
-            "meta",
-            attrib={"name": "ocr-capabilities", "content": "ocr_page ocr_carea ocr_par ocr_line ocrx_word"},
-        )
-        # Create the body
-        body = SubElement(page_hocr, "body")
-        page_div = SubElement(
-            body,
-            "div",
-            attrib={
-                "class": "ocr_page",
-                "id": f"page_{p_idx + 1}",
-                "title": f"image; bbox 0 0 {width} {height}; ppageno 0",
-            },
-        )
-        # iterate over the blocks / lines / words and create the XML elements in body line by line with the attributes
-        for block in self.blocks:
-            if len(block.geometry) != 2:
-                raise TypeError("XML export is only available for straight bounding boxes for now.")
-            (xmin, ymin), (xmax, ymax) = block.geometry
-            block_div = SubElement(
-                page_div,
-                "div",
-                attrib={
-                    "class": "ocr_carea",
-                    "id": f"block_{block_count}",
-                    "title": f"bbox {int(round(xmin * width))} {int(round(ymin * height))} \
-                    {int(round(xmax * width))} {int(round(ymax * height))}",
-                },
-            )
-            paragraph = SubElement(
-                block_div,
-                "p",
-                attrib={
-                    "class": "ocr_par",
-                    "id": f"par_{block_count}",
-                    "title": f"bbox {int(round(xmin * width))} {int(round(ymin * height))} \
-                    {int(round(xmax * width))} {int(round(ymax * height))}",
-                },
-            )
-            block_count += 1
-            for line in block.lines:
-                (xmin, ymin), (xmax, ymax) = line.geometry
-                # NOTE: baseline, x_size, x_descenders, x_ascenders is currently initalized to 0
-                line_span = SubElement(
-                    paragraph,
-                    "span",
-                    attrib={
-                        "class": "ocr_line",
-                        "id": f"line_{line_count}",
-                        "title": f"bbox {int(round(xmin * width))} {int(round(ymin * height))} \
-                        {int(round(xmax * width))} {int(round(ymax * height))}; \
-                        baseline 0 0; x_size 0; x_descenders 0; x_ascenders 0",
-                    },
-                )
-                line_count += 1
-                for word in line.words:
-                    (xmin, ymin), (xmax, ymax) = word.geometry
-                    conf = word.confidence
-                    word_div = SubElement(
-                        line_span,
-                        "span",
-                        attrib={
-                            "class": "ocrx_word",
-                            "id": f"word_{word_count}",
-                            "title": f"bbox {int(round(xmin * width))} {int(round(ymin * height))} \
-                            {int(round(xmax * width))} {int(round(ymax * height))}; \
-                            x_wconf {int(round(conf * 100))}",
-                        },
-                    )
-                    # set the text
-                    word_div.text = word.value
-                    word_count += 1
-
-        return (ET.tostring(page_hocr, encoding="utf-8", method="xml"), ET.ElementTree(page_hocr))
+        pass
 
     @classmethod
     def from_dict(cls, save_dict: dict[str, Any], **kwargs):
-        kwargs = {k: save_dict[k] for k in cls._exported_keys}
-        kwargs.update({"blocks": [Block.from_dict(block_dict) for block_dict in save_dict["blocks"]]})
-        return cls(**kwargs)
+        pass
 
 
 class KIEPage(Element):
@@ -463,7 +353,7 @@ class KIEPage(Element):
         )
 
     def extra_repr(self) -> str:
-        return f"dimensions={self.dimensions}"
+        pass
 
     def show(self, interactive: bool = True, preserve_aspect_ratio: bool = False, **kwargs) -> None:
         """Overlay the result on a given image
@@ -473,14 +363,7 @@ class KIEPage(Element):
             preserve_aspect_ratio: pass True if you passed True to the predictor
             **kwargs: keyword arguments passed to the matplotlib.pyplot.show method
         """
-        requires_package("matplotlib", "`.show()` requires matplotlib & mplcursors installed")
-        requires_package("mplcursors", "`.show()` requires matplotlib & mplcursors installed")
-        import matplotlib.pyplot as plt
-
-        visualize_kie_page(
-            self.export(), self.page, interactive=interactive, preserve_aspect_ratio=preserve_aspect_ratio
-        )
-        plt.show(**kwargs)
+        pass
 
     def synthesize(self, **kwargs) -> np.ndarray:
         """Synthesize the page from the predictions
@@ -491,7 +374,7 @@ class KIEPage(Element):
         Returns:
             synthesized page
         """
-        return synthesize_kie_page(self.export(), **kwargs)
+        pass
 
     def export_as_xml(self, file_title: str = "docTR - XML export (hOCR)") -> tuple[bytes, ET.ElementTree]:
         """Export the page as XML (hOCR-format)
@@ -503,99 +386,11 @@ class KIEPage(Element):
         Returns:
             a tuple of the XML byte string, and its ElementTree
         """
-        p_idx = self.page_idx
-        prediction_count: int = 1
-        height, width = self.dimensions
-        language = self.language if "language" in self.language.keys() else "en"
-        # Create the XML root element
-        page_hocr = ETElement("html", attrib={"xmlns": "http://www.w3.org/1999/xhtml", "xml:lang": str(language)})
-        # Create the header / SubElements of the root element
-        head = SubElement(page_hocr, "head")
-        SubElement(head, "title").text = file_title
-        SubElement(head, "meta", attrib={"http-equiv": "Content-Type", "content": "text/html; charset=utf-8"})
-        SubElement(
-            head,
-            "meta",
-            attrib={"name": "ocr-system", "content": f"python-doctr {doctr.__version__}"},  # type: ignore[attr-defined]
-        )
-        SubElement(
-            head,
-            "meta",
-            attrib={"name": "ocr-capabilities", "content": "ocr_page ocr_carea ocr_par ocr_line ocrx_word"},
-        )
-        # Create the body
-        body = SubElement(page_hocr, "body")
-        SubElement(
-            body,
-            "div",
-            attrib={
-                "class": "ocr_page",
-                "id": f"page_{p_idx + 1}",
-                "title": f"image; bbox 0 0 {width} {height}; ppageno 0",
-            },
-        )
-        # iterate over the blocks / lines / words and create the XML elements in body line by line with the attributes
-        for class_name, predictions in self.predictions.items():
-            for prediction in predictions:
-                if len(prediction.geometry) != 2:
-                    raise TypeError("XML export is only available for straight bounding boxes for now.")
-                (xmin, ymin), (xmax, ymax) = prediction.geometry
-                prediction_div = SubElement(
-                    body,
-                    "div",
-                    attrib={
-                        "class": "ocr_carea",
-                        "id": f"{class_name}_prediction_{prediction_count}",
-                        "title": f"bbox {int(round(xmin * width))} {int(round(ymin * height))} \
-                        {int(round(xmax * width))} {int(round(ymax * height))}",
-                    },
-                )
-                # NOTE: ocr_par, ocr_line and ocrx_word are the same because the KIE predictions contain only words
-                # This is a workaround to make it PDF/A compatible
-                par_div = SubElement(
-                    prediction_div,
-                    "p",
-                    attrib={
-                        "class": "ocr_par",
-                        "id": f"{class_name}_par_{prediction_count}",
-                        "title": f"bbox {int(round(xmin * width))} {int(round(ymin * height))} \
-                        {int(round(xmax * width))} {int(round(ymax * height))}",
-                    },
-                )
-                line_span = SubElement(
-                    par_div,
-                    "span",
-                    attrib={
-                        "class": "ocr_line",
-                        "id": f"{class_name}_line_{prediction_count}",
-                        "title": f"bbox {int(round(xmin * width))} {int(round(ymin * height))} \
-                        {int(round(xmax * width))} {int(round(ymax * height))}; \
-                        baseline 0 0; x_size 0; x_descenders 0; x_ascenders 0",
-                    },
-                )
-                word_div = SubElement(
-                    line_span,
-                    "span",
-                    attrib={
-                        "class": "ocrx_word",
-                        "id": f"{class_name}_word_{prediction_count}",
-                        "title": f"bbox {int(round(xmin * width))} {int(round(ymin * height))} \
-                        {int(round(xmax * width))} {int(round(ymax * height))}; \
-                        x_wconf {int(round(prediction.confidence * 100))}",
-                    },
-                )
-                word_div.text = prediction.value
-                prediction_count += 1
-
-        return ET.tostring(page_hocr, encoding="utf-8", method="xml"), ET.ElementTree(page_hocr)
+        pass
 
     @classmethod
     def from_dict(cls, save_dict: dict[str, Any], **kwargs):
-        kwargs = {k: save_dict[k] for k in cls._exported_keys}
-        kwargs.update({
-            "predictions": [Prediction.from_dict(predictions_dict) for predictions_dict in save_dict["predictions"]]
-        })
-        return cls(**kwargs)
+        pass
 
 
 class Document(Element):
@@ -620,8 +415,7 @@ class Document(Element):
 
     def show(self, **kwargs) -> None:
         """Overlay the result on a given image"""
-        for result in self.pages:
-            result.show(**kwargs)
+        pass
 
     def synthesize(self, **kwargs) -> list[np.ndarray]:
         """Synthesize all pages from their predictions
@@ -632,7 +426,7 @@ class Document(Element):
         Returns:
             list of synthesized pages
         """
-        return [page.synthesize(**kwargs) for page in self.pages]
+        pass
 
     def export_as_xml(self, **kwargs) -> list[tuple[bytes, ET.ElementTree]]:
         """Export the document as XML (hOCR-format)
@@ -643,13 +437,11 @@ class Document(Element):
         Returns:
             list of tuple of (bytes, ElementTree)
         """
-        return [page.export_as_xml(**kwargs) for page in self.pages]
+        pass
 
     @classmethod
     def from_dict(cls, save_dict: dict[str, Any], **kwargs):
-        kwargs = {k: save_dict[k] for k in cls._exported_keys}
-        kwargs.update({"pages": [Page.from_dict(page_dict) for page_dict in save_dict["pages"]]})
-        return cls(**kwargs)
+        pass
 
 
 class KIEDocument(Document):

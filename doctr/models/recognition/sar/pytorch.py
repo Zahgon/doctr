@@ -39,9 +39,7 @@ class SAREncoder(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         # (N, L, C) --> (N, T, C)
-        encoded = self.rnn(x)[0]
-        # (N, C)
-        return self.linear(encoded[:, -1, :])
+        pass
 
 
 class AttentionModule(nn.Module):
@@ -57,24 +55,7 @@ class AttentionModule(nn.Module):
         features: torch.Tensor,  # (N, C, H, W)
         hidden_state: torch.Tensor,  # (N, C)
     ) -> torch.Tensor:
-        H_f, W_f = features.shape[2:]
-
-        # (N, feat_chans, H, W) --> (N, attention_units, H, W)
-        feat_projection = self.feat_conv(features)
-        # (N, state_chans, 1, 1) --> (N, attention_units, 1, 1)
-        hidden_state = hidden_state.view(hidden_state.size(0), hidden_state.size(1), 1, 1)
-        state_projection = self.state_conv(hidden_state)
-        state_projection = state_projection.expand(-1, -1, H_f, W_f)
-        # (N, attention_units, 1, 1) --> (N, attention_units, H_f, W_f)
-        attention_weights = torch.tanh(feat_projection + state_projection)
-        # (N, attention_units, H_f, W_f) --> (N, 1, H_f, W_f)
-        attention_weights = self.attention_projector(attention_weights)
-        B, C, H, W = attention_weights.size()
-
-        # (N, H, W) --> (N, 1, H, W)
-        attention_weights = torch.softmax(attention_weights.view(B, -1), dim=-1).view(B, C, H, W)
-        # fuse features and attention weights (N, C)
-        return (features * attention_weights).sum(dim=(2, 3))
+        pass
 
 
 class SARDecoder(nn.Module):
@@ -116,49 +97,7 @@ class SARDecoder(nn.Module):
         holistic: torch.Tensor,  # (N, C)
         gt: torch.Tensor | None = None,  # (N, L)
     ) -> torch.Tensor:
-        if gt is not None:
-            gt_embedding = self.embed_tgt(gt)
-
-        logits_list: list[torch.Tensor] = []
-
-        for t in range(self.max_length + 1):  # 32
-            if t == 0:
-                # step to init the first states of the LSTMCell
-                hidden_state_init = cell_state_init = torch.zeros(
-                    features.size(0), features.size(1), device=features.device, dtype=features.dtype
-                )
-                hidden_state, cell_state = hidden_state_init, cell_state_init
-                prev_symbol = holistic
-            elif t == 1:
-                # step to init a 'blank' sequence of length vocab_size + 1 filled with zeros
-                # (N, vocab_size + 1) --> (N, embedding_units)
-                prev_symbol = torch.zeros(
-                    features.size(0), self.vocab_size + 1, device=features.device, dtype=features.dtype
-                )
-                prev_symbol = self.embed(prev_symbol)
-            else:
-                if gt is not None and self.training:
-                    # (N, embedding_units) -2 because of <bos> and <eos> (same)
-                    prev_symbol = self.embed(gt_embedding[:, t - 2])
-                else:
-                    # -1 to start at timestep where prev_symbol was initialized
-                    index = logits_list[t - 1].argmax(-1)
-                    # update prev_symbol with ones at the index of the previous logit vector
-                    prev_symbol = self.embed(self.embed_tgt(index))
-
-            # (N, C), (N, C)  take the last hidden state and cell state from current timestep
-            hidden_state_init, cell_state_init = self.lstm_cell(prev_symbol, (hidden_state_init, cell_state_init))
-            hidden_state, cell_state = self.lstm_cell(hidden_state_init, (hidden_state, cell_state))
-            # (N, C, H, W), (N, C) --> (N, C)
-            glimpse = self.attention_module(features, hidden_state)
-            # (N, C), (N, C) --> (N, 2 * C)
-            logits = torch.cat([hidden_state, glimpse], dim=1)
-            logits = self.dropout(logits)
-            # (N, vocab_size + 1)
-            logits_list.append(self.output_dense(logits))
-
-        # (max_length + 1, N, vocab_size + 1) --> (N, max_length + 1, vocab_size + 1)
-        return torch.stack(logits_list[1:]).permute(1, 0, 2)
+        pass
 
 
 class SAR(nn.Module, RecognitionModel):
@@ -244,45 +183,7 @@ class SAR(nn.Module, RecognitionModel):
         return_model_output: bool = False,
         return_preds: bool = False,
     ) -> dict[str, Any]:
-        features = self.feat_extractor(x)["features"]
-        # NOTE: use max instead of functional max_pool2d which leads to ONNX incompatibility (kernel_size)
-        # Vertical max pooling (N, C, H, W) --> (N, C, W)
-        pooled_features = features.max(dim=-2).values
-        # (N, W, C)
-        pooled_features = pooled_features.permute(0, 2, 1).contiguous()
-        # (N, C)
-        encoded = self.encoder(pooled_features)
-        if target is not None:
-            _gt, _seq_len = self.build_target(target)
-            gt, seq_len = torch.from_numpy(_gt).to(dtype=torch.long), torch.tensor(_seq_len)
-            gt, seq_len = gt.to(x.device), seq_len.to(x.device)
-
-        if self.training and target is None:
-            raise ValueError("Need to provide labels during training for teacher forcing")
-
-        decoded_features = _bf16_to_float32(self.decoder(features, encoded, gt=None if target is None else gt))
-
-        out: dict[str, Any] = {}
-        if self.exportable:
-            out["logits"] = decoded_features
-            return out
-
-        if return_model_output:
-            out["out_map"] = decoded_features
-
-        if target is None or return_preds:
-            # Disable for torch.compile compatibility
-            @torch.compiler.disable
-            def _postprocess(decoded_features: torch.Tensor) -> list[tuple[str, float]]:
-                return self.postprocessor(decoded_features)
-
-            # Post-process boxes
-            out["preds"] = _postprocess(decoded_features)
-
-        if target is not None:
-            out["loss"] = self.compute_loss(decoded_features, gt, seq_len)
-
-        return out
+        pass
 
     @staticmethod
     def compute_loss(
@@ -301,18 +202,7 @@ class SAR(nn.Module, RecognitionModel):
         Returns:
             The loss of the model on the batch
         """
-        # Input length : number of timesteps
-        input_len = model_output.shape[1]
-        # Add one for additional <eos> token
-        seq_len = seq_len + 1
-        # Compute loss
-        # (N, L, vocab_size + 1)
-        cce = F.cross_entropy(model_output.permute(0, 2, 1), gt, reduction="none")
-        mask_2d = torch.arange(input_len, device=model_output.device)[None, :] >= seq_len[:, None]
-        cce[mask_2d] = 0
-
-        ce_loss = cce.sum(1) / seq_len.to(dtype=model_output.dtype)
-        return ce_loss.mean()
+        pass
 
 
 class SARPostProcessor(RecognitionPostProcessor):
@@ -351,31 +241,7 @@ def _sar(
     ignore_keys: list[str] | None = None,
     **kwargs: Any,
 ) -> SAR:
-    pretrained_backbone = pretrained_backbone and not pretrained
-
-    # Patch the config
-    _cfg = deepcopy(default_cfgs[arch])
-    _cfg["vocab"] = kwargs.get("vocab", _cfg["vocab"])
-    _cfg["input_shape"] = kwargs.get("input_shape", _cfg["input_shape"])
-
-    # Feature extractor
-    feat_extractor = IntermediateLayerGetter(
-        backbone_fn(pretrained_backbone),
-        {layer: "features"},
-    )
-    kwargs["vocab"] = _cfg["vocab"]
-    kwargs["input_shape"] = _cfg["input_shape"]
-
-    # Build the model
-    model = SAR(feat_extractor, cfg=_cfg, **kwargs)
-    # Load pretrained parameters
-    if pretrained:
-        # The number of classes is not the same as the number of classes in the pretrained model =>
-        # remove the last layer weights
-        _ignore_keys = ignore_keys if _cfg["vocab"] != default_cfgs[arch]["vocab"] else None
-        model.from_pretrained(default_cfgs[arch]["url"], ignore_keys=_ignore_keys)
-
-    return model
+    pass
 
 
 def sar_resnet31(pretrained: bool = False, **kwargs: Any) -> SAR:
@@ -395,16 +261,4 @@ def sar_resnet31(pretrained: bool = False, **kwargs: Any) -> SAR:
     Returns:
         text recognition architecture
     """
-    return _sar(
-        "sar_resnet31",
-        pretrained,
-        resnet31,
-        "10",
-        ignore_keys=[
-            "decoder.embed.weight",
-            "decoder.embed_tgt.weight",
-            "decoder.output_dense.weight",
-            "decoder.output_dense.bias",
-        ],
-        **kwargs,
-    )
+    pass

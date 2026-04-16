@@ -73,7 +73,7 @@ class _AbstractDataset:
         return img, target
 
     def extra_repr(self) -> str:
-        return ""
+        pass
 
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}({self.extra_repr()})"
