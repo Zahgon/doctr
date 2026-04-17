@@ -55,7 +55,7 @@ class ClassifierHead(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         # (batch_size, num_classes) cls token
-        return self.head(x[:, 0])
+        pass
 
 
 class VisionTransformer(nn.Sequential):

@@ -47,23 +47,7 @@ def translate(
     Returns:
         A string translated in a given vocab
     """
-    if VOCABS.get(vocab_name) is None:
-        raise KeyError("output vocabulary must be in vocabs dictionary")
-
-    translated = ""
-    for char in input_string:
-        if char not in VOCABS[vocab_name]:
-            # we need to translate char into a vocab char
-            if char in string.whitespace:
-                # remove whitespaces
-                continue
-            # normalize character if it is not in vocab
-            char = unicodedata.normalize("NFD", char).encode("ascii", "ignore").decode("ascii")
-            if char == "" or char not in VOCABS[vocab_name]:
-                # if normalization fails or char still not in vocab, return unknown character)
-                char = unknown_char
-        translated += char
-    return translated
+    pass
 
 
 def encode_string(
@@ -79,14 +63,7 @@ def encode_string(
     Returns:
         A list encoding the input_string
     """
-    try:
-        return list(map(vocab.index, input_string))
-    except ValueError as e:
-        missing_chars = [char for char in input_string if char not in vocab]
-        raise ValueError(
-            f"Some characters cannot be found in 'vocab': {set(missing_chars)}.\n"
-            f"Please check the input string `{input_string}` and the vocabulary `{vocab}`"
-        ) from e
+    pass
 
 
 def decode_sequence(

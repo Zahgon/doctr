@@ -27,18 +27,7 @@ def invert_colors(img: torch.Tensor, min_val: float = 0.6) -> torch.Tensor:
     Returns:
         the inverted image
     """
-    out = F.rgb_to_grayscale(img, num_output_channels=3)
-    # Random RGB shift
-    shift_shape = [img.shape[0], 3, 1, 1] if img.ndim == 4 else [3, 1, 1]
-    rgb_shift = min_val + (1 - min_val) * torch.rand(shift_shape)
-    # Inverse the color
-    if out.dtype == torch.uint8:
-        out = (out.to(dtype=rgb_shift.dtype) * rgb_shift).to(dtype=torch.uint8)
-    else:
-        out = out * rgb_shift.to(dtype=out.dtype)
-    # Inverse the color
-    out = 255 - out if out.dtype == torch.uint8 else 1 - out
-    return out
+    pass
 
 
 def rotate_sample(

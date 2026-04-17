@@ -87,7 +87,7 @@ class ColorInversion(NestedObject):
         self.min_val = min_val
 
     def extra_repr(self) -> str:
-        return f"min_val={self.min_val}"
+        pass
 
     def __call__(self, img: Any) -> Any:
         return F.invert_colors(img, self.min_val)
@@ -139,7 +139,7 @@ class RandomApply(NestedObject):
         self.p = p
 
     def extra_repr(self) -> str:
-        return f"transform={self.transform}, p={self.p}"
+        pass
 
     def __call__(self, img: Any, target: np.ndarray | None = None) -> Any | tuple[Any, np.ndarray]:
         if random.random() < self.p:
@@ -163,7 +163,7 @@ class RandomRotate(NestedObject):
         self.expand = expand
 
     def extra_repr(self) -> str:
-        return f"max_angle={self.max_angle}, expand={self.expand}"
+        pass
 
     def __call__(self, img: Any, target: np.ndarray) -> tuple[Any, np.ndarray]:
         angle = random.uniform(-self.max_angle, self.max_angle)
@@ -186,7 +186,7 @@ class RandomCrop(NestedObject):
         self.ratio = ratio
 
     def extra_repr(self) -> str:
-        return f"scale={self.scale}, ratio={self.ratio}"
+        pass
 
     def __call__(self, img: Any, target: np.ndarray) -> tuple[Any, np.ndarray]:
         scale = random.uniform(self.scale[0], self.scale[1])

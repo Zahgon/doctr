@@ -90,15 +90,7 @@ class _CharacterGenerator(AbstractDataset):
 
     def _read_sample(self, index: int) -> tuple[Any, int]:
         # Samples are already cached
-        if len(self._data) > 0:
-            idx = index % len(self._data)
-            pil_img, target = self._data[idx]  # type: ignore[misc]
-        else:
-            target = index % len(self.vocab)
-            pil_img = synthesize_text_img(self.vocab[target], font_family=random.choice(self.font_family))
-        img = tensor_from_pil(pil_img)
-
-        return img, target
+        pass
 
 
 class _WordGenerator(AbstractDataset):
@@ -136,19 +128,11 @@ class _WordGenerator(AbstractDataset):
             ]
 
     def _generate_string(self, min_chars: int, max_chars: int) -> str:
-        num_chars = random.randint(min_chars, max_chars)
-        return "".join(random.choice(self.vocab) for _ in range(num_chars))
+        pass
 
     def __len__(self) -> int:
         return self._num_samples
 
     def _read_sample(self, index: int) -> tuple[Any, str]:
         # Samples are already cached
-        if len(self._data) > 0:
-            pil_img, target = self._data[index]  # type: ignore[misc]
-        else:
-            target = self._generate_string(*self.wordlen_range)
-            pil_img = synthesize_text_img(target, font_family=random.choice(self.font_family))
-        img = tensor_from_pil(pil_img)
-
-        return img, target
+        pass

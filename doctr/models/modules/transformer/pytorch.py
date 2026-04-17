@@ -39,20 +39,14 @@ class PositionalEncoding(nn.Module):
         Returns:
             positional embeddings (batch, max_len, d_model)
         """
-        x = x + self.pe[:, : x.size(1)]  # type: ignore[index]
-        return self.dropout(x)
+        pass
 
 
 def scaled_dot_product_attention(
     query: torch.Tensor, key: torch.Tensor, value: torch.Tensor, mask: torch.Tensor | None = None
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Scaled Dot-Product Attention"""
-    scores = torch.matmul(query, key.transpose(-2, -1)) / math.sqrt(query.size(-1))
-    if mask is not None:
-        # NOTE: to ensure the ONNX compatibility, masked_fill works only with int equal condition
-        scores = scores.masked_fill(mask == 0, float("-inf"))
-    p_attn = torch.softmax(scores, dim=-1)
-    return torch.matmul(p_attn, value), p_attn
+    pass
 
 
 class PositionwiseFeedForward(nn.Sequential):
@@ -84,21 +78,7 @@ class MultiHeadAttention(nn.Module):
         self.output_linear = nn.Linear(d_model, d_model)
 
     def forward(self, query: torch.Tensor, key: torch.Tensor, value: torch.Tensor, mask=None) -> torch.Tensor:
-        batch_size = query.size(0)
-
-        # linear projections of Q, K, V
-        query, key, value = [
-            linear(x).view(batch_size, -1, self.num_heads, self.d_k).transpose(1, 2)
-            for linear, x in zip(self.linear_layers, (query, key, value))
-        ]
-
-        # apply attention on all the projected vectors in batch
-        x, attn = scaled_dot_product_attention(query, key, value, mask=mask)
-
-        # Concat attention heads
-        x = x.transpose(1, 2).contiguous().view(batch_size, -1, self.num_heads * self.d_k)
-
-        return self.output_linear(x)
+        pass
 
 
 class EncoderBlock(nn.Module):
@@ -130,16 +110,7 @@ class EncoderBlock(nn.Module):
         ])
 
     def forward(self, x: torch.Tensor, mask: torch.Tensor | None = None) -> torch.Tensor:
-        output = x
-
-        for i in range(self.num_layers):
-            normed_output = self.layer_norm_input(output)
-            output = output + self.dropout(self.attention[i](normed_output, normed_output, normed_output, mask))
-            normed_output = self.layer_norm_attention(output)
-            output = output + self.dropout(self.position_feed_forward[i](normed_output))
-
-        # (batch_size, seq_len, d_model)
-        return self.layer_norm_output(output)
+        pass
 
 
 class Decoder(nn.Module):
@@ -185,17 +156,4 @@ class Decoder(nn.Module):
         source_mask: torch.Tensor | None = None,
         target_mask: torch.Tensor | None = None,
     ) -> torch.Tensor:
-        tgt = self.embed(tgt) * math.sqrt(self.d_model)
-        pos_enc_tgt = self.positional_encoding(tgt)
-        output = pos_enc_tgt
-
-        for i in range(self.num_layers):
-            normed_output = self.layer_norm_input(output)
-            output = output + self.dropout(self.attention[i](normed_output, normed_output, normed_output, target_mask))
-            normed_output = self.layer_norm_masked_attention(output)
-            output = output + self.dropout(self.source_attention[i](normed_output, memory, memory, source_mask))
-            normed_output = self.layer_norm_attention(output)
-            output = output + self.dropout(self.position_feed_forward[i](normed_output))
-
-        # (batch_size, seq_len, d_model)
-        return self.layer_norm_output(output)
+        pass

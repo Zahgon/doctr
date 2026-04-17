@@ -25,10 +25,7 @@ def get_max_width_length_ratio(contour: np.ndarray) -> float:
     Returns:
         the maximum shape ratio
     """
-    _, (w, h), _ = cv2.minAreaRect(contour)
-    if w == 0 or h == 0:
-        return 0.0
-    return max(w / h, h / w)
+    pass
 
 
 def estimate_orientation(

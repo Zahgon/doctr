@@ -52,29 +52,10 @@ class PreProcessor(nn.Module):
         Returns:
             list of batched samples (*, C, H, W)
         """
-        num_batches = int(math.ceil(len(samples) / self.batch_size))
-        batches = [
-            torch.stack(samples[idx * self.batch_size : min((idx + 1) * self.batch_size, len(samples))], dim=0)
-            for idx in range(int(num_batches))
-        ]
-
-        return batches
+        pass
 
     def sample_transforms(self, x: np.ndarray) -> torch.Tensor:
-        if x.ndim != 3:
-            raise AssertionError("expected list of 3D Tensors")
-        if x.dtype not in (np.uint8, np.float32, np.float16):
-            raise TypeError("unsupported data type for numpy.ndarray")
-        tensor = torch.from_numpy(x.copy()).permute(2, 0, 1)
-        # Resizing
-        tensor = self.resize(tensor)
-        # Data type
-        if tensor.dtype == torch.uint8:
-            tensor = tensor.to(dtype=torch.float32).div(255).clip(0, 1)
-        else:
-            tensor = tensor.to(dtype=torch.float32)
-
-        return tensor
+        pass
 
     def __call__(self, x: np.ndarray | list[np.ndarray]) -> list[torch.Tensor]:
         """Prepare document data for model forwarding

@@ -47,9 +47,4 @@ class RecognitionDataset(AbstractDataset):
 
     def merge_dataset(self, ds: AbstractDataset) -> None:
         # Update data with new root for self
-        self.data = [(str(Path(self.root).joinpath(img_path)), label) for img_path, label in self.data]
-        # Define new root
-        self.root = Path("/")
-        # Merge with ds data
-        for img_path, label in ds.data:
-            self.data.append((str(Path(ds.root).joinpath(img_path)), label))
+        pass

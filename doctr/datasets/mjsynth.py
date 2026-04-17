@@ -104,4 +104,4 @@ class MJSynth(AbstractDataset):
                 self.data.append((img_path, label))
 
     def extra_repr(self) -> str:
-        return f"train={self.train}"
+        pass

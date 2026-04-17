@@ -103,22 +103,10 @@ class TextMatch:
             a dictionary with the exact match score for the raw data, its lower-case counterpart, its anyascii
             counterpart and its lower-case anyascii counterpart
         """
-        if self.total == 0:
-            raise AssertionError("you need to update the metric before getting the summary")
-
-        return dict(
-            raw=self.raw / self.total,
-            caseless=self.caseless / self.total,
-            anyascii=self.anyascii / self.total,
-            unicase=self.unicase / self.total,
-        )
+        pass
 
     def reset(self) -> None:
-        self.raw = 0
-        self.caseless = 0
-        self.anyascii = 0
-        self.unicase = 0
-        self.total = 0
+        pass
 
 
 def box_iou(boxes_1: np.ndarray, boxes_2: np.ndarray) -> np.ndarray:
@@ -188,32 +176,7 @@ def nms(boxes: np.ndarray, thresh: float = 0.5) -> list[int]:
     Returns:
         A list of box indexes to keep
     """
-    x1 = boxes[:, 0]
-    y1 = boxes[:, 1]
-    x2 = boxes[:, 2]
-    y2 = boxes[:, 3]
-    scores = boxes[:, 4]
-
-    areas = (x2 - x1) * (y2 - y1)
-    order = scores.argsort()[::-1]
-
-    keep = []
-    while order.size > 0:
-        i = order[0]
-        keep.append(i)
-        xx1 = np.maximum(x1[i], x1[order[1:]])
-        yy1 = np.maximum(y1[i], y1[order[1:]])
-        xx2 = np.minimum(x2[i], x2[order[1:]])
-        yy2 = np.minimum(y2[i], y2[order[1:]])
-
-        w = np.maximum(0.0, xx2 - xx1)
-        h = np.maximum(0.0, yy2 - yy1)
-        inter = w * h
-        ovr = inter / (areas[i] + areas[order[1:]] - inter)
-
-        inds = np.where(ovr <= thresh)[0]
-        order = order[inds + 1]
-    return keep
+    pass
 
 
 class LocalizationConfusion:
@@ -291,22 +254,10 @@ class LocalizationConfusion:
         Returns:
             a tuple with the recall, precision and meanIoU scores
         """
-        # Recall
-        recall = self.matches / self.num_gts if self.num_gts > 0 else None
-
-        # Precision
-        precision = self.matches / self.num_preds if self.num_preds > 0 else None
-
-        # mean IoU
-        mean_iou = round(self.tot_iou / self.num_preds, 2) if self.num_preds > 0 else None
-
-        return recall, precision, mean_iou
+        pass
 
     def reset(self) -> None:
-        self.num_gts = 0
-        self.num_preds = 0
-        self.matches = 0
-        self.tot_iou = 0.0
+        pass
 
 
 class OCRMetric:
@@ -408,35 +359,10 @@ class OCRMetric:
         Returns:
             a tuple with the recall & precision for each string comparison and the mean IoU
         """
-        # Recall
-        recall = dict(
-            raw=self.raw_matches / self.num_gts if self.num_gts > 0 else None,
-            caseless=self.caseless_matches / self.num_gts if self.num_gts > 0 else None,
-            anyascii=self.anyascii_matches / self.num_gts if self.num_gts > 0 else None,
-            unicase=self.unicase_matches / self.num_gts if self.num_gts > 0 else None,
-        )
-
-        # Precision
-        precision = dict(
-            raw=self.raw_matches / self.num_preds if self.num_preds > 0 else None,
-            caseless=self.caseless_matches / self.num_preds if self.num_preds > 0 else None,
-            anyascii=self.anyascii_matches / self.num_preds if self.num_preds > 0 else None,
-            unicase=self.unicase_matches / self.num_preds if self.num_preds > 0 else None,
-        )
-
-        # mean IoU (overall detected boxes)
-        mean_iou = round(self.tot_iou / self.num_preds, 2) if self.num_preds > 0 else None
-
-        return recall, precision, mean_iou
+        pass
 
     def reset(self) -> None:
-        self.num_gts = 0
-        self.num_preds = 0
-        self.tot_iou = 0.0
-        self.raw_matches = 0
-        self.caseless_matches = 0
-        self.anyascii_matches = 0
-        self.unicase_matches = 0
+        pass
 
 
 class DetectionMetric:
@@ -533,19 +459,7 @@ class DetectionMetric:
         Returns:
             a tuple with the recall & precision for each class prediction and the mean IoU
         """
-        # Recall
-        recall = self.num_matches / self.num_gts if self.num_gts > 0 else None
-
-        # Precision
-        precision = self.num_matches / self.num_preds if self.num_preds > 0 else None
-
-        # mean IoU (overall detected boxes)
-        mean_iou = round(self.tot_iou / self.num_preds, 2) if self.num_preds > 0 else None
-
-        return recall, precision, mean_iou
+        pass
 
     def reset(self) -> None:
-        self.num_gts = 0
-        self.num_preds = 0
-        self.tot_iou = 0.0
-        self.num_matches = 0
+        pass

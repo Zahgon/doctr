@@ -70,34 +70,7 @@ class MAGC(nn.Module):
         )
 
     def forward(self, inputs: torch.Tensor) -> torch.Tensor:
-        batch, _, height, width = inputs.size()
-        # (N * headers, C / headers, H , W)
-        x = inputs.contiguous().view(batch * self.headers, self.single_header_inplanes, height, width)
-        shortcut = x
-        # (N * headers, C / headers, H * W)
-        shortcut = shortcut.view(batch * self.headers, self.single_header_inplanes, height * width)
-
-        # (N * headers, 1, H, W)
-        context_mask = self.conv_mask(x)
-        # (N * headers, H * W)
-        context_mask = context_mask.view(batch * self.headers, -1)
-
-        # scale variance
-        if self.attn_scale and self.headers > 1:
-            context_mask = context_mask / math.sqrt(self.single_header_inplanes)
-
-        # (N * headers, H * W)
-        context_mask = self.softmax(context_mask)
-
-        # (N * headers, C / headers)
-        context = (shortcut * context_mask.unsqueeze(1)).sum(-1)
-
-        # (N, C, 1, 1)
-        context = context.view(batch, self.headers * self.single_header_inplanes, 1, 1)
-
-        # Transform: B, C, 1, 1 ->  B, C, 1, 1
-        transformed = self.transform(context)
-        return inputs + transformed
+        pass
 
 
 def _magc_resnet(

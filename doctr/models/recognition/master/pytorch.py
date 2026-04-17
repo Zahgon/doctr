@@ -107,18 +107,7 @@ class MASTER(_MASTER, nn.Module):
         # NOTE: nn.TransformerDecoder takes the inverse from this implementation
         # [True, True, True, ..., False, False, False] -> False is masked
         # (N, 1, 1, max_length)
-        target_pad_mask = (target != self.vocab_size + 2).unsqueeze(1).unsqueeze(1)
-        target_length = target.size(1)
-        # sub mask filled diagonal with True = see and False = masked (max_length, max_length)
-        # NOTE: onnxruntime tril/triu works only with float currently (onnxruntime 1.11.1 - opset 14)
-        target_sub_mask = torch.tril(torch.ones((target_length, target_length), device=source.device), diagonal=0).to(
-            dtype=torch.bool
-        )
-        # source mask filled with ones (max_length, positional_encoded_seq_len)
-        source_mask = torch.ones((target_length, source.size(1)), dtype=torch.uint8, device=source.device)
-        # combine the two masks into one (N, 1, max_length, max_length)
-        target_mask = target_pad_mask & target_sub_mask
-        return source_mask, target_mask.int()
+        pass
 
     @staticmethod
     def compute_loss(
@@ -137,19 +126,7 @@ class MASTER(_MASTER, nn.Module):
         Returns:
             The loss of the model on the batch
         """
-        # Input length : number of timesteps
-        input_len = model_output.shape[1]
-        # Add one for additional <eos> token (sos disappear in shift!)
-        seq_len = seq_len + 1
-        # Compute loss: don't forget to shift gt! Otherwise the model learns to output the gt[t-1]!
-        # The "masked" first gt char is <sos>. Delete last logit of the model output.
-        cce = F.cross_entropy(model_output[:, :-1, :].permute(0, 2, 1), gt[:, 1:], reduction="none")
-        # Compute mask, remove 1 timestep here as well
-        mask_2d = torch.arange(input_len - 1, device=model_output.device)[None, :] >= seq_len[:, None]
-        cce[mask_2d] = 0
-
-        ce_loss = cce.sum(1) / seq_len.to(dtype=model_output.dtype)
-        return ce_loss.mean()
+        pass
 
     def from_pretrained(self, path_or_url: str, **kwargs: Any) -> None:
         """Load pretrained parameters onto the model
@@ -178,55 +155,7 @@ class MASTER(_MASTER, nn.Module):
         Returns:
             A dictionary containing eventually loss, logits and predictions.
         """
-        # Encode
-        features = self.feat_extractor(x)["features"]
-        b, c, h, w = features.shape
-        # (N, C, H, W) --> (N, H * W, C)
-        features = features.view(b, c, h * w).permute((0, 2, 1))
-        # add positional encoding to features
-        encoded = self.positional_encoding(features)
-
-        out: dict[str, Any] = {}
-
-        if self.training and target is None:
-            raise ValueError("Need to provide labels during training")
-
-        if target is not None:
-            # Compute target: tensor of gts and sequence lengths
-            _gt, _seq_len = self.build_target(target)
-            gt, seq_len = torch.from_numpy(_gt).to(dtype=torch.long), torch.tensor(_seq_len)
-            gt, seq_len = gt.to(x.device), seq_len.to(x.device)
-
-            # Compute source mask and target mask
-            source_mask, target_mask = self.make_source_and_target_mask(encoded, gt)
-            output = self.decoder(gt, encoded, source_mask, target_mask)
-            # Compute logits
-            logits = self.linear(output)
-        else:
-            logits = self.decode(encoded)
-
-        logits = _bf16_to_float32(logits)
-
-        if self.exportable:
-            out["logits"] = logits
-            return out
-
-        if target is not None:
-            out["loss"] = self.compute_loss(logits, gt, seq_len)
-
-        if return_model_output:
-            out["out_map"] = logits
-
-        if return_preds:
-            # Disable for torch.compile compatibility
-            @torch.compiler.disable
-            def _postprocess(logits: torch.Tensor) -> list[tuple[str, float]]:
-                return self.postprocessor(logits)
-
-            # Post-process boxes
-            out["preds"] = _postprocess(logits)
-
-        return out
+        pass
 
     def decode(self, encoded: torch.Tensor) -> torch.Tensor:
         """Decode function for prediction
@@ -237,24 +166,7 @@ class MASTER(_MASTER, nn.Module):
         Returns:
             A tuple of torch.Tensor: predictions, logits
         """
-        b = encoded.size(0)
-
-        # Padding symbol + SOS at the beginning
-        ys = torch.full((b, self.max_length), self.vocab_size + 2, dtype=torch.long, device=encoded.device)  # pad
-        ys[:, 0] = self.vocab_size + 1  # sos
-
-        # Final dimension include EOS/SOS/PAD
-        for i in range(self.max_length - 1):
-            source_mask, target_mask = self.make_source_and_target_mask(encoded, ys)
-            output = self.decoder(ys, encoded, source_mask, target_mask)
-            logits = self.linear(output)
-            prob = torch.softmax(logits, dim=-1)
-            next_token = torch.max(prob, dim=-1).indices
-            # update ys with the next token and ignore the first token (SOS)
-            ys[:, i + 1] = next_token[:, i]
-
-        # Shape (N, max_length, vocab_size + 1)
-        return logits
+        pass
 
 
 class MASTERPostProcessor(_MASTERPostProcessor):
@@ -289,30 +201,7 @@ def _master(
     ignore_keys: list[str] | None = None,
     **kwargs: Any,
 ) -> MASTER:
-    pretrained_backbone = pretrained_backbone and not pretrained
-
-    # Patch the config
-    _cfg = deepcopy(default_cfgs[arch])
-    _cfg["input_shape"] = kwargs.get("input_shape", _cfg["input_shape"])
-    _cfg["vocab"] = kwargs.get("vocab", _cfg["vocab"])
-
-    kwargs["vocab"] = _cfg["vocab"]
-    kwargs["input_shape"] = _cfg["input_shape"]
-
-    # Build the model
-    feat_extractor = IntermediateLayerGetter(
-        backbone_fn(pretrained_backbone),
-        {layer: "features"},
-    )
-    model = MASTER(feat_extractor, cfg=_cfg, **kwargs)
-    # Load pretrained parameters
-    if pretrained:
-        # The number of classes is not the same as the number of classes in the pretrained model =>
-        # remove the last layer weights
-        _ignore_keys = ignore_keys if _cfg["vocab"] != default_cfgs[arch]["vocab"] else None
-        model.from_pretrained(default_cfgs[arch]["url"], ignore_keys=_ignore_keys)
-
-    return model
+    pass
 
 
 def master(pretrained: bool = False, **kwargs: Any) -> MASTER:
@@ -331,15 +220,4 @@ def master(pretrained: bool = False, **kwargs: Any) -> MASTER:
     Returns:
         text recognition architecture
     """
-    return _master(
-        "master",
-        pretrained,
-        magc_resnet31,
-        "10",
-        ignore_keys=[
-            "decoder.embed.weight",
-            "linear.weight",
-            "linear.bias",
-        ],
-        **kwargs,
-    )
+    pass

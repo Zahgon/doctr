@@ -63,45 +63,10 @@ class ArtefactDetector(_BasePredictor):
         self.iou_threshold = iou_threshold
 
     def preprocess(self, img: np.ndarray) -> np.ndarray:
-        return np.transpose(cv2.resize(img, (self.input_shape[2], self.input_shape[1])), (2, 0, 1)) / np.array(255.0)
+        pass
 
     def postprocess(self, output: list[np.ndarray], input_images: list[list[np.ndarray]]) -> list[list[dict[str, Any]]]:
-        results = []
-
-        for batch in zip(output, input_images):
-            for out, img in zip(batch[0], batch[1]):
-                org_height, org_width = img.shape[:2]
-                width_scale, height_scale = org_width / self.input_shape[2], org_height / self.input_shape[1]
-                for res in out:
-                    sample_results = []
-                    for row in np.transpose(np.squeeze(res)):
-                        classes_scores = row[4:]
-                        max_score = np.amax(classes_scores)
-                        if max_score >= self.conf_threshold:
-                            class_id = np.argmax(classes_scores)
-                            x, y, w, h = row[0], row[1], row[2], row[3]
-                            # to rescaled xmin, ymin, xmax, ymax
-                            xmin = int((x - w / 2) * width_scale)
-                            ymin = int((y - h / 2) * height_scale)
-                            xmax = int((x + w / 2) * width_scale)
-                            ymax = int((y + h / 2) * height_scale)
-
-                            sample_results.append({
-                                "label": self.labels[class_id],
-                                "confidence": float(max_score),
-                                "box": [xmin, ymin, xmax, ymax],
-                            })
-
-                    # Filter out overlapping boxes
-                    boxes = [res["box"] for res in sample_results]
-                    scores = [res["confidence"] for res in sample_results]
-                    keep_indices = cv2.dnn.NMSBoxes(boxes, scores, self.conf_threshold, self.iou_threshold)  # type: ignore[arg-type]
-                    sample_results = [sample_results[i] for i in keep_indices]
-
-                    results.append(sample_results)
-
-        self._results = results
-        return results
+        pass
 
     def show(self, **kwargs: Any) -> None:
         """
@@ -110,20 +75,4 @@ class ArtefactDetector(_BasePredictor):
         Args:
             **kwargs: additional keyword arguments to be passed to `plt.show`
         """
-        requires_package("matplotlib", "`.show()` requires matplotlib installed")
-        import matplotlib.pyplot as plt
-        from matplotlib.patches import Rectangle
-
-        # visualize the results with matplotlib
-        if self._results and self._inputs:
-            for img, res in zip(self._inputs, self._results):
-                plt.figure(figsize=(10, 10))
-                plt.imshow(img)
-                for obj in res:
-                    xmin, ymin, xmax, ymax = obj["box"]
-                    label = obj["label"]
-                    plt.text(xmin, ymin, f"{label} {obj['confidence']:.2f}", color="red")
-                    plt.gca().add_patch(
-                        Rectangle((xmin, ymin), xmax - xmin, ymax - ymin, fill=False, edgecolor="red", linewidth=2)
-                    )
-                plt.show(**kwargs)
+        pass

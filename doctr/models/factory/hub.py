@@ -35,21 +35,7 @@ AVAILABLE_ARCHS = {
 
 def login_to_hub() -> None:  # pragma: no cover
     """Login to huggingface hub"""
-    access_token = get_token()
-    if access_token is not None:
-        logging.info("Huggingface Hub token found and valid")
-        login(token=access_token)
-    else:
-        login()
-    # check if git lfs is installed
-    try:
-        subprocess.call(["git", "lfs", "version"])
-    except FileNotFoundError:
-        raise OSError(
-            "Looks like you do not have git-lfs installed, please install. \
-                      You can install from https://git-lfs.github.com/. \
-                      Then run `git lfs install` (you only have to do this once)."
-        )
+    pass
 
 
 def _save_model_and_config_for_hf_hub(model: Any, save_dir: str, arch: str, task: str) -> None:

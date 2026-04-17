@@ -38,7 +38,7 @@ def bbox_to_polygon(bbox: BoundingBox) -> Polygon4P:
     Returns:
         a polygon
     """
-    return bbox[0], (bbox[1][0], bbox[0][1]), (bbox[0][0], bbox[1][1]), bbox[1]
+    pass
 
 
 def polygon_to_bbox(polygon: Polygon4P) -> BoundingBox:
@@ -50,8 +50,7 @@ def polygon_to_bbox(polygon: Polygon4P) -> BoundingBox:
     Returns:
         a bounding box
     """
-    x, y = zip(*polygon)
-    return (min(x), min(y)), (max(x), max(y))
+    pass
 
 
 def detach_scores(boxes: list[np.ndarray]) -> tuple[list[np.ndarray], list[np.ndarray]]:

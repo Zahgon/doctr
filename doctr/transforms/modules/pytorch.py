@@ -59,61 +59,7 @@ class Resize(T.Resize):
         img: torch.Tensor,
         target: np.ndarray | None = None,
     ) -> torch.Tensor | tuple[torch.Tensor, np.ndarray]:
-        target_ratio = self.size[0] / self.size[1]
-        actual_ratio = img.shape[-2] / img.shape[-1]
-
-        if not self.preserve_aspect_ratio or (target_ratio == actual_ratio):
-            # If we don't preserve the aspect ratio or the wanted aspect ratio is the same than the original one
-            # We can use with the regular resize
-            if target is not None:
-                return super().forward(img), target
-            return super().forward(img)
-        else:
-            # Resize
-            if actual_ratio > target_ratio:
-                tmp_size = (self.size[0], max(int(self.size[0] / actual_ratio), 1))
-            else:
-                tmp_size = (max(int(self.size[1] * actual_ratio), 1), self.size[1])
-
-            # Scale image
-            img = F.resize(img, tmp_size, self.interpolation, antialias=True)
-            raw_shape = img.shape[-2:]
-            if isinstance(self.size, (tuple, list)):
-                # Pad (inverted in pytorch)
-                _pad = (0, self.size[1] - img.shape[-1], 0, self.size[0] - img.shape[-2])
-                if self.symmetric_pad:
-                    half_pad = (math.ceil(_pad[1] / 2), math.ceil(_pad[3] / 2))
-                    _pad = (half_pad[0], _pad[1] - half_pad[0], half_pad[1], _pad[3] - half_pad[1])
-                # Pad image
-                img = pad(img, _pad)
-
-            # In case boxes are provided, resize boxes if needed (for detection task if preserve aspect ratio)
-            if target is not None:
-                if self.symmetric_pad:
-                    offset = half_pad[0] / img.shape[-1], half_pad[1] / img.shape[-2]
-
-                if self.preserve_aspect_ratio:
-                    # Get absolute coords
-                    if target.shape[1:] == (4,):
-                        if self.symmetric_pad:
-                            target[:, [0, 2]] = offset[0] + target[:, [0, 2]] * raw_shape[-1] / img.shape[-1]
-                            target[:, [1, 3]] = offset[1] + target[:, [1, 3]] * raw_shape[-2] / img.shape[-2]
-                        else:
-                            target[:, [0, 2]] *= raw_shape[-1] / img.shape[-1]
-                            target[:, [1, 3]] *= raw_shape[-2] / img.shape[-2]
-                    elif target.shape[1:] == (4, 2):
-                        if self.symmetric_pad:
-                            target[..., 0] = offset[0] + target[..., 0] * raw_shape[-1] / img.shape[-1]
-                            target[..., 1] = offset[1] + target[..., 1] * raw_shape[-2] / img.shape[-2]
-                        else:
-                            target[..., 0] *= raw_shape[-1] / img.shape[-1]
-                            target[..., 1] *= raw_shape[-2] / img.shape[-2]
-                    else:
-                        raise AssertionError("Boxes should be in the format (n_boxes, 4, 2) or (n_boxes, 4)")
-
-                return img, np.clip(target, 0, 1)
-
-            return img
+        pass
 
     def __repr__(self) -> str:
         interpolate_str = self.interpolation.value
@@ -143,14 +89,10 @@ class GaussianNoise(torch.nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         # Reshape the distribution
-        noise = self.mean + 2 * self.std * torch.rand(x.shape, device=x.device) - self.std
-        if x.dtype == torch.uint8:
-            return (x + 255 * noise).round().clamp(0, 255).to(dtype=torch.uint8)
-        else:
-            return (x + noise.to(dtype=x.dtype)).clamp(0, 1)
+        pass
 
     def extra_repr(self) -> str:
-        return f"mean={self.mean}, std={self.std}"
+        pass
 
 
 class GaussianBlur(torch.nn.Module):
@@ -170,20 +112,7 @@ class GaussianBlur(torch.nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         # Sample a random sigma value within the specified range
-        sigma = torch.empty(1).uniform_(*self.sigma_range).item()
-
-        # Apply Gaussian blur along spatial dimensions only
-        blurred = torch.tensor(
-            gaussian_filter(
-                x.numpy(),
-                sigma=sigma,
-                mode="reflect",
-                truncate=4.0,
-            ),
-            dtype=x.dtype,
-            device=x.device,
-        )
-        return blurred
+        pass
 
 
 class ChannelShuffle(torch.nn.Module):
@@ -194,24 +123,14 @@ class ChannelShuffle(torch.nn.Module):
 
     def forward(self, img: torch.Tensor) -> torch.Tensor:
         # Get a random order
-        chan_order = torch.rand(img.shape[0]).argsort()
-        return img[chan_order]
+        pass
 
 
 class RandomHorizontalFlip(T.RandomHorizontalFlip):
     """Randomly flip the input image horizontally"""
 
     def forward(self, img: torch.Tensor | Image, target: np.ndarray) -> tuple[torch.Tensor | Image, np.ndarray]:
-        if torch.rand(1) < self.p:
-            _img = F.hflip(img)
-            _target = target.copy()
-            # Changing the relative bbox coordinates
-            if target.shape[1:] == (4,):
-                _target[:, ::2] = 1 - target[:, [2, 0]]
-            else:
-                _target[..., 0] = 1 - target[..., 0]
-            return _img, _target
-        return img, target
+        pass
 
 
 class RandomShadow(torch.nn.Module):
@@ -252,7 +171,7 @@ class RandomShadow(torch.nn.Module):
             return x
 
     def extra_repr(self) -> str:
-        return f"opacity_range={self.opacity_range}"
+        pass
 
 
 class RandomResize(torch.nn.Module):
@@ -287,23 +206,7 @@ class RandomResize(torch.nn.Module):
         self._resize = Resize
 
     def forward(self, img: torch.Tensor, target: np.ndarray) -> tuple[torch.Tensor, np.ndarray]:
-        if torch.rand(1) < self.p:
-            scale_h = np.random.uniform(*self.scale_range)
-            scale_w = np.random.uniform(*self.scale_range)
-            new_size = (int(img.shape[-2] * scale_h), int(img.shape[-1] * scale_w))
-
-            _img, _target = self._resize(
-                new_size,
-                preserve_aspect_ratio=self.preserve_aspect_ratio
-                if isinstance(self.preserve_aspect_ratio, bool)
-                else bool(torch.rand(1) <= self.symmetric_pad),
-                symmetric_pad=self.symmetric_pad
-                if isinstance(self.symmetric_pad, bool)
-                else bool(torch.rand(1) <= self.symmetric_pad),
-            )(img, target)
-
-            return _img, _target
-        return img, target
+        pass
 
     def extra_repr(self) -> str:
-        return f"scale_range={self.scale_range}, preserve_aspect_ratio={self.preserve_aspect_ratio}, symmetric_pad={self.symmetric_pad}, p={self.p}"  # noqa: E501
+        pass

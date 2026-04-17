@@ -155,10 +155,7 @@ class IMGUR5K(AbstractDataset):
             self._read_from_folder(reco_folder_path)
 
     def extra_repr(self) -> str:
-        return f"train={self.train}"
+        pass
 
     def _read_from_folder(self, path: str) -> None:
-        img_paths = glob.glob(os.path.join(path, "*.png"))
-        for img_path in tqdm(iterable=img_paths, desc="Preparing and Loading IMGUR5K", total=len(img_paths)):
-            with open(os.path.join(path, f"{os.path.basename(img_path)[:-4]}.txt"), "r") as f:
-                self.data.append((img_path, f.read()))
+        pass

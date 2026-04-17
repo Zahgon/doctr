@@ -47,39 +47,4 @@ class RecognitionPredictor(nn.Module):
         crops: Sequence[np.ndarray],
         **kwargs: Any,
     ) -> list[tuple[str, float]]:
-        if len(crops) == 0:
-            return []
-        # Dimension check
-        if any(crop.ndim != 3 for crop in crops):
-            raise ValueError("incorrect input shape: all crops are expected to be multi-channel 2D images.")
-
-        # Split crops that are too wide
-        remapped = False
-        if self.split_wide_crops:
-            new_crops, crop_map, remapped = split_crops(
-                crops,  # type: ignore[arg-type]
-                self.critical_ar,
-                self.target_ar,
-                self.overlap_ratio,
-            )
-            if remapped:
-                crops = new_crops
-
-        # Resize & batch them
-        processed_batches = self.pre_processor(crops)  # type: ignore[arg-type]
-
-        # Forward it
-        _params = next(self.model.parameters())
-        self.model, processed_batches = set_device_and_dtype(
-            self.model, processed_batches, _params.device, _params.dtype
-        )
-        raw = [self.model(batch, return_preds=True, **kwargs)["preds"] for batch in processed_batches]
-
-        # Process outputs
-        out = [charseq for batch in raw for charseq in batch]
-
-        # Remap crops
-        if self.split_wide_crops and remapped:
-            out = remap_preds(out, crop_map, self.overlap_ratio)
-
-        return out
+        pass
