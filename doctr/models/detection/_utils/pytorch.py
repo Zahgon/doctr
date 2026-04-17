@@ -19,9 +19,7 @@ def erode(x: Tensor, kernel_size: int) -> Tensor:
     Returns:
         the eroded tensor
     """
-    _pad = (kernel_size - 1) // 2
-
-    return 1 - max_pool2d(1 - x, kernel_size, stride=1, padding=_pad)
+    pass
 
 
 def dilate(x: Tensor, kernel_size: int) -> Tensor:

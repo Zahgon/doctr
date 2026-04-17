@@ -43,7 +43,7 @@ class _AbstractDataset:
         return len(self.data)
 
     def _read_sample(self, index: int) -> tuple[Any, Any]:
-        raise NotImplementedError
+        pass
 
     def __getitem__(self, index: int) -> tuple[Any, Any]:
         # Read image

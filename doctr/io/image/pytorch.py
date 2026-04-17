@@ -60,11 +60,7 @@ def decode_img_as_tensor(img_content: bytes, dtype: torch.dtype = torch.float32)
     Returns:
         decoded image as a tensor
     """
-    if dtype not in (torch.uint8, torch.float16, torch.float32):
-        raise ValueError("insupported value for dtype")
-
-    with Image.open(BytesIO(img_content), mode="r") as pil_img:
-        return tensor_from_pil(pil_img.convert("RGB"), dtype)
+    pass
 
 
 def tensor_from_numpy(npy_img: np.ndarray, dtype: torch.dtype = torch.float32) -> torch.Tensor:

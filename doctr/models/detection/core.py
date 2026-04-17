@@ -49,7 +49,7 @@ class DetectionPostProcessor(NestedObject):
         pred: np.ndarray,
         bitmap: np.ndarray,
     ) -> np.ndarray:
-        raise NotImplementedError
+        pass
 
     def __call__(
         self,

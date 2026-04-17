@@ -246,12 +246,7 @@ def mobilenet_v3_small_crop_orientation(pretrained: bool = False, **kwargs: Any)
     Returns:
         a torch.nn.Module
     """
-    return _mobilenet_v3(
-        "mobilenet_v3_small_crop_orientation",
-        pretrained,
-        ignore_keys=["classifier.3.weight", "classifier.3.bias"],
-        **kwargs,
-    )
+    pass
 
 
 def mobilenet_v3_small_page_orientation(pretrained: bool = False, **kwargs: Any) -> mobilenetv3.MobileNetV3:
@@ -272,9 +267,4 @@ def mobilenet_v3_small_page_orientation(pretrained: bool = False, **kwargs: Any)
     Returns:
         a torch.nn.Module
     """
-    return _mobilenet_v3(
-        "mobilenet_v3_small_page_orientation",
-        pretrained,
-        ignore_keys=["classifier.3.weight", "classifier.3.bias"],
-        **kwargs,
-    )
+    pass

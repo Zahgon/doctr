@@ -47,34 +47,7 @@ def rotate_sample(
     Returns:
         A tuple of rotated img (tensor), rotated geometries of shape (N, 4, 2)
     """
-    rotated_img = F.rotate(img, angle=angle, fill=0, expand=expand)  # Interpolation NEAREST by default
-    rotated_img = rotated_img[:3]  # when expand=True, it expands to RGBA channels
-    # Get absolute coords
-    _geoms = deepcopy(geoms)
-    if _geoms.shape[1:] == (4,):
-        if np.max(_geoms) <= 1:
-            _geoms[:, [0, 2]] *= img.shape[-1]
-            _geoms[:, [1, 3]] *= img.shape[-2]
-    elif _geoms.shape[1:] == (4, 2):
-        if np.max(_geoms) <= 1:
-            _geoms[..., 0] *= img.shape[-1]
-            _geoms[..., 1] *= img.shape[-2]
-    else:
-        raise AssertionError("invalid format for arg `geoms`")
-
-    # Rotate the boxes: xmin, ymin, xmax, ymax or polygons --> (4, 2) polygon
-    rotated_geoms: np.ndarray = rotate_abs_geoms(
-        _geoms,
-        angle,
-        img.shape[1:],  # type: ignore[arg-type]
-        expand,
-    ).astype(np.float32)
-
-    # Always return relative boxes to avoid label confusions when resizing is performed aferwards
-    rotated_geoms[..., 0] = rotated_geoms[..., 0] / rotated_img.shape[2]
-    rotated_geoms[..., 1] = rotated_geoms[..., 1] / rotated_img.shape[1]
-
-    return rotated_img, np.clip(np.around(rotated_geoms, decimals=15), 0, 1)
+    pass
 
 
 def crop_detection(
@@ -90,16 +63,7 @@ def crop_detection(
     Returns:
         A tuple of cropped image, cropped boxes, where the image is not resized.
     """
-    if any(val < 0 or val > 1 for val in crop_box):
-        raise AssertionError("coordinates of arg `crop_box` should be relative")
-    h, w = img.shape[-2:]
-    xmin, ymin = int(round(crop_box[0] * (w - 1))), int(round(crop_box[1] * (h - 1)))
-    xmax, ymax = int(round(crop_box[2] * (w - 1))), int(round(crop_box[3] * (h - 1)))
-    cropped_img = F.crop(img, ymin, xmin, ymax - ymin, xmax - xmin)
-    # Crop the box
-    boxes = crop_boxes(boxes, crop_box if boxes.max() <= 1 else (xmin, ymin, xmax, ymax))
-
-    return cropped_img, boxes
+    pass
 
 
 def random_shadow(img: torch.Tensor, opacity_range: tuple[float, float], **kwargs) -> torch.Tensor:

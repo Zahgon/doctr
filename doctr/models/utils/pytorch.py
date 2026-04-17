@@ -162,17 +162,4 @@ def export_model_to_onnx(model: nn.Module, model_name: str, dummy_input: torch.T
     Returns:
         the path to the exported model
     """
-    torch.onnx.export(
-        model,
-        dummy_input,  # type: ignore[arg-type]
-        f"{model_name}.onnx",
-        input_names=["input"],
-        output_names=["logits"],
-        dynamic_axes={"input": {0: "batch_size"}, "logits": {0: "batch_size"}},
-        export_params=True,
-        dynamo=False,
-        verbose=False,
-        **kwargs,
-    )
-    logging.info(f"Model exported to {model_name}.onnx")
-    return f"{model_name}.onnx"
+    pass

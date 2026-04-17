@@ -44,20 +44,11 @@ class Element(NestedObject):
 
     def export(self) -> dict[str, Any]:
         """Exports the object into a nested dict format"""
-        export_dict = {k: getattr(self, k) for k in self._exported_keys}
-        for children_name in self._children_names:
-            if children_name in ["predictions"]:
-                export_dict[children_name] = {
-                    k: [item.export() for item in c] for k, c in getattr(self, children_name).items()
-                }
-            else:
-                export_dict[children_name] = [c.export() for c in getattr(self, children_name)]
-
-        return export_dict
+        pass
 
     @classmethod
     def from_dict(cls, save_dict: dict[str, Any], **kwargs):
-        raise NotImplementedError
+        pass
 
     def render(self) -> str:
         raise NotImplementedError

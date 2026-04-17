@@ -53,7 +53,7 @@ class _BasePredictor:
         Returns:
             np.ndarray: the preprocessed image
         """
-        raise NotImplementedError
+        pass
 
     def postprocess(self, output: list[np.ndarray], input_images: list[list[np.ndarray]]) -> Any:
         """
@@ -66,7 +66,7 @@ class _BasePredictor:
         Returns:
             Any: the postprocessed output
         """
-        raise NotImplementedError
+        pass
 
     def __call__(self, inputs: list[np.ndarray]) -> Any:
         """
